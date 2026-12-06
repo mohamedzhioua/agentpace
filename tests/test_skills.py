@@ -20,7 +20,7 @@ BANNED_PHRASES = (
 # SHA-256 of lines 1-6 of each SKILL.md at v0.9.1 (6e3e433). Wording changes never touch them.
 FRONTMATTER_SHA256 = {
     "agentpace": "3f02102b892709e3efe2c3fff82a667c7260aad4f90a9303935f347b498a4a78",
-    "pace-estimate": "2a4b537c5bc641c361d5e5a28adfb9b012271f55648f75ae9ee209c6aa9659c1",
+    "pace-estimate": "a2b9fb58002cb77bb4acfa0662f5557090611176f3c3dca560e91e74273d135c",
     "pace-log": "54ce957cb94429ad5e5231de7518cc78d4c6366d918781930ee56fa865292c36",
     "pace-share": "88e3a79cf3c323e431ddcc46d4aa848332b6e72cc2e9660d7eafb15e8ac4abc4",
 }
@@ -336,7 +336,10 @@ class Skills(unittest.TestCase):
                     "not even to set it against the human part",
                     text,
                 )
-                self.assertIn('own words, "the agent time", stay inside the block', text)
+                self.assertIn(
+                    'Never say the human part is "not included", "left out" or "excluded"', text
+                )
+                self.assertNotIn("the agent time", text)
         text = (SKILLS / "agentpace" / "SKILL.md").read_text(encoding="utf-8")
         report = text.split("## Report the result", 1)[1].split("\n## ", 1)[0]
         self.assertIn("agent runs and the gaps between them, each gap up to the idle cap", report)

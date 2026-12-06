@@ -22,7 +22,7 @@ def count(n: int, noun: str, plural: str | None = None) -> str:
 
 def human_text(human: HumanPart) -> str:
     """The human block. It names the quantity and its status, and never offers a number derived
-    from agent time. A measured form quotes only the user's own waits, per human turn. No
+    from the plan total. A measured form quotes only the user's own waits, per human turn. No
     allowance for the human part is added to the total, but waits up to the idle cap already sit
     inside the session clock, so the measured form says not to add them."""
     p50, p80, p90 = human.per_turn_p50, human.per_turn_p80, human.per_turn_p90
@@ -34,11 +34,11 @@ def human_text(human: HumanPart) -> str:
             "elapsed time, not effort. "
             "No allowance for it is added to the total above, and up to the idle cap such waits "
             "already sit inside the session clock, so do not add them to it. "
-            "Do not derive it from the agent time."
+            "Do not derive the human part from the plan total."
         )
     return (
         f"{HUMAN_PART}: {human.status}. No allowance for it is added to the total above. "
-        "State it separately; do not derive it from the agent time."
+        "State the human part separately; do not derive it from the plan total."
     )
 
 
@@ -66,7 +66,7 @@ def duration(seconds: float) -> str:
 
 def quote_text(quoted: str) -> str:
     """A timeline someone already gave, verbatim. It is calendar time from an unknown source, so
-    it is never converted into agent time, compared with the range or turned into a ratio."""
+    it is never converted, compared with the range or turned into a ratio."""
     return f'Quoted: "{quoted}" (calendar time, as quoted; unverified, not converted)'
 
 

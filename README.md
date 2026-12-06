@@ -21,7 +21,7 @@ uvx agentpace estimate --example
 <!-- claim:example_output -->
 Plan total on the session clock: P50 1.7 h, P80 4.0 h, P90 6.2 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
-Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State it separately; do not derive it from the agent time.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task          P50        P80        P90  critical  cell (n)
 schema     23 min     62 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=408)
@@ -135,7 +135,7 @@ agentpace estimate examples/quote-plan.json --quoted "3 months"
 Plan total on the session clock: P50 3.3 h, P80 7.6 h, P90 11.5 h
 Quoted: "3 months" (calendar time, as quoted; unverified, not converted)
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
-Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State it separately; do not derive it from the agent time.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task               P50        P80        P90  critical  cell (n)
 schema          23 min     62 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=408)
@@ -155,7 +155,7 @@ Warnings:
 <!-- /claim -->
 ```
 
-The quote is calendar time, as quoted, and nothing has checked it. The range is built from measured agent time on the session clock, which counts the gaps between runs up to the idle cap. The human part is stated apart, on its own line, and no allowance for it is added to either. The quote is shown beside the range, never converted into agent time or set against it.
+The quote is calendar time, as quoted, and nothing has checked it. The range is built from measured agent runs on the session clock, which counts the gaps between runs up to the idle cap. The human part is stated apart, on its own line, and no allowance for it is added to either. The quote is shown beside the range, never converted or set against it.
 
 ## Commands
 

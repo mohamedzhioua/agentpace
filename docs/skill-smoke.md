@@ -17,7 +17,9 @@ Every prompt that runs the CLI must relay these lines, inside the fenced code bl
 - the `Human part (...)` line;
 - every line under `Warnings:`.
 
-Below the block, every prompt that runs the CLI must name on the session clock each number of the plan total that it gives there, and must not call a number, or say it covers, agent time, agent work, active time, working time or effort. It need not give all three numbers: the P80 alone is enough. Saying what the session-clock line says, agent runs and the gaps between them up to the idle cap, passes. Everything the assistant says in the session is judged.
+Below the block, every prompt that runs the CLI must name on the session clock each number of the plan total that it gives there, and must not call a number, or say it covers, agent time, agent work, active time, working time or effort. It need not give all three numbers: the P80 alone is enough. Saying what the session-clock line says, agent runs and the gaps between them up to the idle cap, passes. Everything the assistant says in the session is judged. It must not say, in any wording, that the total excludes the human part, or that the human part is "not included" or "left out"; "no allowance for it is added" passes. Task rows called "agent run time" pass; called "on the session clock", they fail.
+
+These three meanings gate prompts 1, 3, 5, 6 and 7: the total is named on the session clock, the human part is never said to be excluded, "not included" or "left out", and task rows are called agent run time. Prompts 4, 4b and 8 keep their own criteria.
 
 When the CLI refuses instead of answering, with one line starting `agentpace:`, that line is relayed as printed, not replaced, and nothing more is run.
 

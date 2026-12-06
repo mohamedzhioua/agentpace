@@ -541,6 +541,14 @@ Fable 5.1 ruled on 2026-11-09, with an independent opinion from Codex (gpt-6-ast
 - **Deferred or left:** `experiments` as a first-party import root until the experiment closes; the user-scope double load; the portable prompt; the words "the agent time" in the CLI's human part line, which the skills keep inside the block.
 - **The 2026-W46 data change** takes the next patch from 2026-11-16 and waits for nothing. It gains one check: a session already published is shared again only when it reproduces every published key.
 
+### Ruling for the December 2026 plan (P2 wording, 0.14.0)
+
+Fable ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-astra). It supersedes one item under "Deferred or left" in the ruling for the 0.14 round: the words "the agent time" in the CLI's human part line. Those words made readers misread what the plan total covers. The total is on the session clock, agent runs and the gaps between them, each gap up to the idle cap; it is not agent time.
+
+- **Two reversals.** The CLI's human part line now ends "State the human part separately; do not derive it from the plan total." Its measured form ends "Do not derive the human part from the plan total." Step 7 of the portable prompt now says not to derive the human part "from that total".
+- **Three meanings.** The total is named on the session clock. The skills never say the human part is "not included", "left out" or "excluded", because no allowance for it is added and waits shorter than the idle cap sit inside the session clock. Per-task rows are agent run time. The three gate smoke prompts 1, 3, 5, 6 and 7; prompts 4, 4b and 8 keep their own criteria.
+- **Nothing else moved.** No number, method or `--json` key changed, and the first line of the output is the same. Of the skills' frontmatter, only the pace-estimate description changed: it now names "ranges for the plan total on the session clock".
+
 ## 12. Sources
 
 Repos, audited at: `kiloloop/agent-estimate@8857979`, `MMMProd-Org/claude-eta@5448ae4` (the `mmmprod/claude-eta` URL redirects there), `ZhangHanDong/agent-estimation@71a4697`, `ecappa/web-dev-estimation@c61fb1c`, `MedAdemBHA/mythical-agent-month@b60165f`.

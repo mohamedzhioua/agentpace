@@ -215,7 +215,7 @@ class QuoteExample(unittest.TestCase):
     def test_the_prose_never_compares_the_two(self):
         prose = claims._MARKER.sub("", self.section)
         self.assertNotRegex(prose, r"(?i)faster|slower|ratio|\d\s*x\b|times (as|faster)")
-        for phrase in ("calendar time, as quoted", "measured agent time", "human part"):
+        for phrase in ("calendar time, as quoted", "measured agent runs", "human part"):
             self.assertIn(phrase, prose)
 
     def test_the_quote_plan_has_about_six_tasks_and_is_not_bundled(self):

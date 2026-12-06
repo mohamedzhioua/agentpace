@@ -96,7 +96,7 @@ class EstimateCommand(unittest.TestCase):
         line = next(line for line in out.splitlines() if line.startswith("Human part"))
         self.assertIn("review, testing, decisions, waiting between agent turns", line)
         self.assertIn("not measured. No allowance for it is added to the total above.", line)
-        self.assertIn("do not derive it from the agent time", line)
+        self.assertIn("do not derive it from the plan total", line)
         self.assertNotRegex(line, r"\d")
 
     def test_plan_can_come_from_stdin(self):
@@ -311,8 +311,8 @@ class ClockWording(unittest.TestCase):
         self.assertEqual(
             render.human_text(HumanPart()),
             "Human part (review, testing, decisions, waiting between agent turns): not measured. "
-            "No allowance for it is added to the total above. State it separately; do not derive "
-            "it from the agent time.",
+            "No allowance for it is added to the total above. State the human part separately; do "
+            "not derive it from the plan total.",
         )
 
     def test_the_measured_human_line_says_short_waits_sit_inside_the_clock(self):
@@ -322,7 +322,7 @@ class ClockWording(unittest.TestCase):
             "your history, local. Waiting on you per human turn: P50 60 s, P80 2 min, P90 3 min "
             "(4 gaps, 2 sessions); elapsed time, not effort. No allowance for it is added to the "
             "total above, and up to the idle cap such waits already sit inside the session clock, "
-            "so do not add them to it. Do not derive it from the agent time.",
+            "so do not add them to it. Do not derive the human part from the plan total.",
         )
 
     def test_the_ledger_summary_names_session_spans(self):
