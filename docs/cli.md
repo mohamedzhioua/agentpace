@@ -151,7 +151,7 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
 | `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
 
-`--plan-name` and `--revises` without `--record` exit 2. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
+`--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
 
 stdout: the result, as text or JSON. stderr, with `--record`: `recorded forecast <id> in <path>`, and with `--quoted`, whether the quote was parsed as calendar time or stored as text.
 
@@ -256,7 +256,7 @@ The JSON output does not change with `--record`, `--plan-name`, `--revises` or `
 agentpace score [ID] [--session REF | --actual DURATION]
 ```
 
-Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued, the P80, and the plan name and the forecast it revises when they were recorded:
+Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
 
 ```text
 Not yet scored: 2 forecasts.

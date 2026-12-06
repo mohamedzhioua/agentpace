@@ -351,6 +351,12 @@ def _revised_forecast(ref: str) -> str:
 
 
 def cmd_estimate(args: argparse.Namespace) -> int:
+    # `--plan` would otherwise stand for `--plan-name` and store a file path as the name.
+    if args.plan_flag is not None:
+        raise ValueError(
+            "--plan is not an option: give the plan file as the argument, "
+            "and name the plan with --plan-name"
+        )
     capacity = None if args.review_capacity is None else _stated_figure(args.review_capacity)
     # Checked before anything is printed, so a refusal leaves stdout and the ledger untouched.
     if not args.record and (args.plan_name is not None or args.revises is not None):
@@ -786,6 +792,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="the id of a recorded forecast this one revises; the original is kept as it was; "
         "needs --record",
     )
+    # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
+    estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)
     estimate_cmd.set_defaults(handler=cmd_estimate)
 
     score_cmd = commands.add_parser(

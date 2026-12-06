@@ -8,7 +8,7 @@ body:
       value: |
         Thank you for taking part. The steps are in [docs/pilot.md](https://github.com/mohamedzhioua/agentpace/blob/main/docs/pilot.md). "It did not help" and stopping are results too.
 
-        **Paste only the numbers the CLI printed.** Issues are public. Leave out project, client and employer names. Never paste prompts, code, task ids, file paths, your `~/.agentpace/secret` file, or the forecast ledger (`~/.agentpace/forecasts.jsonl`).
+        **Paste only the numbers the CLI printed.** Issues are public. Leave out project, client and employer names. Never paste prompts, code, task ids, plan names, file paths, your `~/.agentpace/secret` file, or the forecast ledger (`~/.agentpace/forecasts.jsonl`).
 
         The range is the plan total on the session clock. No allowance for the human part is added to it, so give any review, testing or decision time as your own figure, apart from the actual.
   - type: input

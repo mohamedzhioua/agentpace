@@ -356,6 +356,38 @@ class RecordCommand(unittest.TestCase):
                 self.assertIn("--revises needs the id of a recorded forecast", err)
                 self.assertEqual(paths.forecasts_file().read_bytes(), before)
 
+    def test_plan_is_refused_in_either_argument_order(self):
+        orders = (
+            ("--plan", "C:/work/client/plan.json", str(self.plan), "--record"),
+            (str(self.plan), "--record", "--plan", "C:/work/client/plan.json"),
+        )
+        for order in orders:
+            with self.subTest(order=order):
+                code, out, err = self.run_cli(
+                    "estimate", *order, "--data", str(self.data), "--draws", "300"
+                )
+                self.assertEqual((code, out), (2, ""))
+                self.assertEqual(
+                    err,
+                    "agentpace: --plan is not an option: give the plan file as the argument, "
+                    "and name the plan with --plan-name\n",
+                )
+                self.assertFalse(paths.forecasts_file().exists())
+
+    def test_a_revision_starts_its_own_line_after_a_line_without_a_newline(self):
+        self.estimate("--record")
+        (original,) = self.ledger()
+        ledger_file = paths.forecasts_file()
+        ledger_file.write_bytes(ledger_file.read_bytes().rstrip(b"\n"))
+        before = ledger_file.read_bytes()
+        code, _, err = self.estimate("--record", "--revises", original)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(ledger_file.read_bytes().startswith(before))
+        ledger = forecasts.read(ledger_file)
+        self.assertEqual(ledger.skipped, 0)
+        self.assertEqual(len(ledger.forecasts), 2)
+        self.assertIn(original, ledger.forecasts)
+
     def test_a_parent_is_refused_on_an_empty_ledger(self):
         code, out, _ = self.estimate("--record", "--revises", "deadbeef")
         self.assertEqual((code, out), (2, ""))
@@ -563,6 +595,14 @@ class ScoreCommand(RecordCommand):
         _, out, _ = self.run_cli("score")
         self.assertIn('plan "caf\\u00e9 \\u2192 API"', out)
         self.assertTrue(out.isascii())
+
+    def test_ledger_text_in_the_listing_stays_on_one_ascii_line(self):
+        key = self.forecast(revises="bad\nline →")
+        _, out, _ = self.run_cli("score")
+        self.assertTrue(out.isascii())
+        (line,) = [line for line in out.splitlines() if line.startswith(f"  {key},")]
+        self.assertTrue(line.endswith("revises bad\\nline \\u2192"))
+        self.assertEqual(len(out.splitlines()), 5)
 
     def test_an_unknown_id_is_a_clean_error(self):
         code, _, err = self.run_cli("score", "deadbeef", "--actual", "1h")

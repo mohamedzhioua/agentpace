@@ -555,12 +555,12 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 
 Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-astra). A forecast can now carry a plan name and the forecast it revises, so a user can tell their forecasts apart and follow a plan through its revisions.
 
-- **A plan name is the user's own text.** `estimate --record --plan-name NAME` stores it as `plan_name`. It is free text, kept only in the local ledger and never shared. It holds no paths. It is one line of at most 80 characters, and it is never taken from a file name.
-- **A revision is a new forecast.** `--revises ID` stores `revises: <id>` on the new forecast, and the original forecast is never edited. The id must name a recorded forecast exactly. A missing one is refused before anything is printed, with the ledger unchanged, and is never guessed. There is no new record kind, and a forecast recorded without either flag has the same fields and the same id as before.
+- **A plan name is the user's own text.** `estimate --record --plan-name NAME` stores it as `plan_name`. It is free text, kept only in the local ledger and never shared. agentpace puts no path in it: the name is never taken from the plan's file name, and what the user types is stored as typed. It is one line of at most 80 characters.
+- **A revision is a new forecast.** `--revises ID` stores `revises: <id>` on the new forecast, and the original forecast is never edited. The id must name a recorded forecast exactly. A missing one is refused before anything is printed, with the ledger unchanged, and is never guessed. There is no new record kind, and a forecast recorded without either flag has the same fields as before, and its id is computed the same way.
 - **`score` lists what waits.** Without an id, it lists the forecasts not yet scored, with their id, issue date, P80, plan name and the forecast each revises, above its closing line.
 - **Matching uses the batch,** never a raw session id.
 - **Still out:** `score` matching the last session by itself (see the ruling for 0.9). **Still declined:** a clock field in the forecast ledger (see the ruling for the 0.14 round).
-- **The flag is `--plan-name`, not `--plan`,** because the positional plan file is already `plan`, and `--plan NAME` would invite `--plan plan.json`.
+- **The flag is `--plan-name`, not `--plan`,** because the positional plan file is already `plan`, and `--plan NAME` would invite `--plan plan.json`. `--plan` itself is refused, so a shortened flag cannot store a file name.
 
 ## 12. Sources
 

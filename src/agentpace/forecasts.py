@@ -2,8 +2,9 @@
 
 `estimate --record` appends one forecast record to `~/.agentpace/forecasts.jsonl`. Scores are
 appended later as separate records, never edited in place. The file is local only: `share` never
-reads it. It may hold free text, such as task ids, a plan name and a quoted human-scale timeline,
-but no file paths, no data sources and nothing derived from the local secret.
+reads it. It may hold free text, such as task ids, a plan name and a quoted human-scale timeline.
+agentpace itself writes no file paths, no data sources and nothing derived from the local secret
+into it.
 
 A quote such as "3 weeks" is calendar time as someone said it. It is stored as given, and turned
 into seconds only when it parses exactly, by fixed units. No other conversion is ever applied.
@@ -125,8 +126,14 @@ def forecast_record(
 
 def append(path: Path, record: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    # A last line without its newline would otherwise be joined to the new record.
+    joined = False
+    if path.exists() and path.stat().st_size:
+        with path.open("rb") as handle:
+            handle.seek(-1, 2)
+            joined = handle.read(1) != b"\n"
     with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(_canonical(record) + "\n")
+        handle.write(("\n" if joined else "") + _canonical(record) + "\n")
 
 
 @dataclass
