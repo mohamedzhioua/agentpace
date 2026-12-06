@@ -573,6 +573,7 @@ Fable 5.2 ruled on 2026-12-06.
 - **Versions.** `plugin.json` carries a version, bumped each release like CITATION, because `--strict` fails a missing one. `marketplace.json` keeps none, as ruled in 0.13.
 - **Fallback:** a root `plugin.json` with the same fields and no `skills`, accepting the hold. Never a copied skills folder.
 - **Its own patch,** not with P4d, so a hold or a rejection does not hold back the skills release.
+- **A `directory` branch.** The directory follows a `directory` branch, moved to each release after its PyPI check and never while the first listing is in review, so skill edits on `main` do not enter a review early.
 
 ## 12. Sources
 

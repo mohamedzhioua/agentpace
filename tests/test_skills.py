@@ -457,10 +457,31 @@ class PluginDirectory(unittest.TestCase):
             with self.subTest(path=str(path.relative_to(SKILLS))):
                 self.assertLess(path.stat().st_size, 256 * 1024)
 
+    def test_the_icon_is_a_square_png_of_512_to_2048_px(self):
+        path = SKILLS / ".claude-plugin" / "icon.png"
+        self.assertTrue(path.is_file(), f"{path.relative_to(REPO)} is missing")
+        data = path.read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(data[12:16], b"IHDR")
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        self.assertEqual(width, height)
+        self.assertTrue(512 <= width <= 2048, width)
+
+    def test_no_file_in_the_plugin_runs_a_package_launcher(self):
+        # An unpinned launcher blocks a listing; `uv tool install` and `pipx install` are not ones.
+        launcher = re.compile(r"\buvx\b|\bnpx\b|\bpipx run\b|\buv run\b")
+        paths = sorted(p for p in SKILLS.rglob("*") if p.is_file() and p.suffix != ".png")
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=str(path.relative_to(SKILLS))):
+                self.assertIsNone(launcher.search(path.read_text(encoding="utf-8")))
+
     def test_the_readme_discloses_what_runs_and_that_nothing_is_sent(self):
         text = (SKILLS / "README.md").read_text(encoding="utf-8")
         prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
         self.assertGreaterEqual(len(prose.split()), 40)
+        self.assertIn("new JSON file", prose)
         self.assertIn("Nothing is sent anywhere", prose)
         self.assertIn("No hook, MCP server or script ships in this plugin", prose)
         self.assertIn("pipx install agentpace", prose)

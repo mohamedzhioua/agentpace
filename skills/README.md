@@ -15,11 +15,13 @@ The skills run the `agentpace` CLI from your PATH. The plugin does not install i
 uv tool install agentpace
 ```
 
-or `pipx install agentpace`. If the CLI is missing, a skill shows the install command and installs nothing.
+or `pipx install agentpace`. If the CLI is missing, a skill shows the install command and installs nothing unless you ask.
 
 ## What it reads and writes
 
-The CLI reads your local agent history. It keeps timestamps, model ids and counts. It never keeps prompts or code. It keeps what it records under `~/.agentpace`.
+The CLI reads your local agent history: timestamps, model ids, token and tool counts. It never stores prompts, code or commit messages. What it keeps stays under `~/.agentpace`: rows, labels, a random secret, forecasts you ask it to record, and a cache holding the paths of the transcripts and project folders it read.
+
+`agentpace` and `/pace-estimate` write the plan to a new JSON file in your workspace, never over an existing file. If you want to check a forecast later, `estimate --record` adds it to a ledger under `~/.agentpace`, and `score` adds the result.
 
 `/pace-log` shows an opt-in hook snippet. It never edits your settings itself.
 
@@ -27,7 +29,7 @@ The CLI reads your local agent history. It keeps timestamps, model ids and count
 
 ## What it sends
 
-Nothing is sent anywhere. The plugin fetches nothing either. No hook, MCP server or script ships in this plugin: it holds the four skills and this README.
+Nothing is sent anywhere by the plugin or the CLI, which has no network code. Contributing rows is a git push: the CLI prints the commands, and the skill runs them only if you ask. No hook, MCP server or script ships in this plugin: it holds the four skills, this README, a manifest and an icon.
 
 ## Licence
 
