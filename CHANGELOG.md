@@ -32,6 +32,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Changed
 
 - README: "In the latest week" reads "In the last of those weeks", because weeks after 2026-W45 now exist and that figure stays pinned to the last selection week.
+- The `model-offset-v1` report (`experiments/model_offset/report.*`) is regenerated on this data. Its decision: awaiting the first qualifying data change, because its first gate, enough affected Claude Code sessions and rows, is not met. Nothing ships from it in this release.
 - Tests: the check that data values appear only inside claim markers masks the README's target cells (50%, 80% and 90%, and "target 80%"), because the last selection week's per-run P80 coverage is now exactly 80%. The value is still found anywhere else outside a marker.
 
 ## 0.13.1 - 2026-11-10
