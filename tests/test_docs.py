@@ -113,7 +113,7 @@ class PilotKit(unittest.TestCase):
         self.assertIn("Issues are public.", text)
 
     def test_both_never_lists_name_the_same_things(self):
-        never = ("prompts", "code", "task ids", "file paths")
+        never = ("prompts", "code", "task ids", "plan names", "file paths")
         files = ("~/.agentpace/secret", "forecasts.jsonl")
         for path in (self.PAGE, self.FORM):
             text = path.read_text(encoding="utf-8")

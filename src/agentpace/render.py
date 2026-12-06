@@ -186,7 +186,34 @@ def score_text(forecast: dict[str, Any], score: dict[str, Any], source: str) -> 
     return "\n".join(lines)
 
 
-def ledger_summary_text(summary: Any) -> str:
+def _escaped(value: Any) -> str:
+    """Ledger text as a JSON string without its quotes: ASCII, and on one line."""
+    return json.dumps(str(value))[1:-1]
+
+
+def unscored_lines(records: list[dict[str, Any]]) -> list[str]:
+    """Forecasts waiting for a score. Ledger text is printed JSON-escaped, and the plan name as a
+    JSON string, so any character in the ledger stays on one ASCII-safe line."""
+    if not records:
+        return ["Not yet scored: none."]
+    lines = [f"Not yet scored: {count(len(records), 'forecast')}."]
+    for record in records:
+        issued = _escaped(str(record.get("issued_at", ""))[:10]) or "unknown"
+        parts = [
+            f"  {_escaped(record['id'])}",
+            f"issued {issued}",
+            f"P80 {duration(record['p80'])}",
+        ]
+        if "plan_name" in record:
+            parts.append(f"plan {json.dumps(record['plan_name'])}")
+        if "revises" in record:
+            parts.append(f"revises {_escaped(record['revises'])}")
+        lines.append(", ".join(parts))
+    return lines
+
+
+def ledger_summary_text(summary: Any, unscored: list[dict[str, Any]] | None = None) -> str:
+    """With `unscored`, the forecasts waiting for a score are listed above the closing line."""
     lines = [f"Your forecasts, n = {summary.scored}, of which {summary.attested} attested by you."]
     if summary.within is None:
         lines.append(f"Not enough scored forecasts (n = {summary.scored}, need 5).")
@@ -202,6 +229,8 @@ def ledger_summary_text(summary: Any) -> str:
                 f"the P50 in {summary.quote_closer:.0%}, median {summary.quote_ratio:.1f}x the "
                 "actual."
             )
+    if unscored is not None:
+        lines.extend(unscored_lines(unscored))
     lines.append(
         "Actuals are session spans on their own clock (agent runs plus the gaps between them, "
         "each gap up to the idle cap), or figures you attested, as given."

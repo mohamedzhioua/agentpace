@@ -334,6 +334,18 @@ class ClockWording(unittest.TestCase):
             "each gap up to the idle cap), or figures you attested, as given.",
         )
 
+    def test_the_unscored_list_sits_above_the_closing_line(self):
+        summary = forecasts.Summary(0, 0, None, None, 0, None, None)
+        plain = render.ledger_summary_text(summary).splitlines()
+        record = {"id": "3f9c21ab", "issued_at": "2026-12-06T10:00:00Z", "p80": 26_640.0}
+        for unscored, listing in (
+            ([], ["Not yet scored: none."]),
+            ([record], ["Not yet scored: 1 forecast.", "  3f9c21ab, issued 2026-12-06, P80 7.4 h"]),
+        ):
+            with self.subTest(listing=listing):
+                lines = render.ledger_summary_text(summary, unscored).splitlines()
+                self.assertEqual(lines, plain[:-1] + listing + plain[-1:])
+
     def test_no_output_carries_a_banned_phrase(self):
         summary = forecasts.Summary(5, 1, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 0, None, None)
         texts = [render.ledger_summary_text(summary)]

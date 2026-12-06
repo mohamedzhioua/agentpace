@@ -128,7 +128,7 @@ stdout: `labeled <ref>: <kind>, <risk> risk`.
 ## estimate
 
 ```text
-agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record] [--quoted TEXT] [--review-capacity TEXT]
+agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT]
 ```
 
 Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) and for the plan (its span on the session clock).
@@ -148,6 +148,10 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--record` | off | Keep this forecast in `~/.agentpace/forecasts.jsonl`, to score later. |
 | `--quoted TEXT` | none | A timeline someone already gave, such as `"3 weeks"`. Shown beside the range as quoted, and stored with the forecast when `--record` is given. |
 | `--review-capacity TEXT` | none | Your own review capacity, such as `"4 PRs a day"`. Shown verbatim on its own line under the human part line, as stated by you: not measured and never applied to the range. Nothing is parsed or computed from it. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Stored with the forecast when `--record` is given. |
+| `--plan-name NAME` | none | A name for this plan, such as `"auth API"`, stored with the forecast as `plan_name` and listed by `score`. Free text, kept only in your local ledger and never shared. It is never taken from the plan's file name. It must be one line of at most 80 characters once stripped; otherwise the command exits 2. Needs `--record`. |
+| `--revises ID` | none | The id of a recorded forecast that this one revises, stored as `revises`. The revision is a new forecast; the original stays in the ledger as it was. The id must match a recorded forecast exactly; otherwise the command exits 2 and nothing is recorded. Needs `--record`. |
+
+`--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
 
 stdout: the result, as text or JSON. stderr, with `--record`: `recorded forecast <id> in <path>`, and with `--quoted`, whether the quote was parsed as calendar time or stored as text.
 
@@ -244,7 +248,7 @@ One JSON object. Every duration is in seconds, as a number.
 | `human` | object | The human part. `status` is `not measured` or `measured`, and `included_in_total` is always `false`: no allowance for the human part is added to the total (waits shorter than the idle cap sit inside the session clock already). When measured, it also holds `source`, `per_turn_p50`, `per_turn_p80`, `per_turn_p90` (seconds per human turn), `gaps` and `sessions`. With `--review-capacity`, it holds `review_capacity_stated`, your text as given, stripped. Keys without a value are left out. |
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
 
-The JSON output does not change with `--record` or `--quoted`.
+The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
 
 ## score
 
@@ -252,7 +256,17 @@ The JSON output does not change with `--record` or `--quoted`.
 agentpace score [ID] [--session REF | --actual DURATION]
 ```
 
-Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. With an id from `estimate --record`, scores that forecast and records the score in the ledger. Give exactly one of:
+Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
+
+```text
+Not yet scored: 2 forecasts.
+  3f9c21ab, issued 2026-12-06, P80 7.4 h, plan "auth API"
+  b81e0d47, issued 2026-12-07, P80 6.1 h, plan "auth API", revises 3f9c21ab
+```
+
+The plan name is printed as a JSON string, so any character in it stays plain ASCII. When every recorded forecast has a score, or none is recorded, the list is one line: `Not yet scored: none.` A forecast leaves the list once it is scored.
+
+With an id from `estimate --record`, scores that forecast and records the score in the ledger. Give exactly one of:
 
 | Option | Meaning |
 |---|---|

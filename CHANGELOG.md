@@ -4,6 +4,23 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.15.0 - 2026-12-06
+
+### Added
+
+- `estimate --record --plan-name NAME` stores your own name for the plan with the forecast, as `plan_name`: one line of at most 80 characters, never taken from the plan's file name. `--revises ID` stores the id of the recorded forecast this one revises, as `revises`. A revision is a new forecast; the original stays as it was. Both need `--record`. A bad name, an id no recorded forecast has, either flag without `--record`, or `--plan` exits 2 before anything is printed, with the ledger unchanged.
+- `agentpace score` with no id lists the forecasts not yet scored, above its closing line: id, issue date (UTC), P80, and the plan name and revised forecast when recorded. It prints `Not yet scored: none.` when nothing waits. A script that reads this output by line position needs the new layout.
+
+### Changed
+
+- `--rev` and `--revi` no longer stand for `--review-capacity`, now that `--revises` exists. Write the flag in full.
+
+### Fixed
+
+- A record appended to a ledger whose last line lacks its newline starts on its own line, and is no longer joined to that line.
+
+The plan name stays in the local ledger; `share` never reads it. The pilot guide and report form now list plan names among what not to paste. A forecast recorded without the new flags has the same fields as before. `estimate` output, `--json` and every published number are unchanged.
+
 ## 0.14.2 - 2026-12-06
 
 ### Added

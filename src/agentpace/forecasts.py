@@ -2,8 +2,9 @@
 
 `estimate --record` appends one forecast record to `~/.agentpace/forecasts.jsonl`. Scores are
 appended later as separate records, never edited in place. The file is local only: `share` never
-reads it. It may hold free text, such as task ids and a quoted human-scale timeline, but no file
-paths, no data sources and nothing derived from the local secret.
+reads it. It may hold free text, such as task ids, a plan name and a quoted human-scale timeline.
+agentpace itself writes no file paths, no data sources and nothing derived from the local secret
+into it.
 
 A quote such as "3 weeks" is calendar time as someone said it. It is stored as given, and turned
 into seconds only when it parses exactly, by fixed units. No other conversion is ever applied.
@@ -79,8 +80,12 @@ def forecast_record(
     plan_document: Mapping[str, Any],
     result: Mapping[str, Any],
     quoted: str | None,
+    plan_name: str | None = None,
+    revises: str | None = None,
 ) -> Record:
-    """`result` is the dict `render.plan_json` prints, so the ledger holds what the user saw."""
+    """`result` is the dict `render.plan_json` prints, so the ledger holds what the user saw.
+    `plan_name` and `revises` are kept only when given, so a record without them, and its id,
+    stay what they were before 0.15."""
     record: Record = {
         "kind": FORECAST,
         "issued_at": issued_at,
@@ -109,14 +114,26 @@ def forecast_record(
         seconds = parse_duration(quoted)
         if seconds is not None:
             record["quoted_s"] = seconds
+    # Kept only when given. A revision is a new forecast that names the one it revises; the
+    # original is never edited.
+    if plan_name is not None:
+        record["plan_name"] = plan_name
+    if revises is not None:
+        record["revises"] = revises
     record["id"] = record_id(record)
     return record
 
 
 def append(path: Path, record: Mapping[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    # A last line without its newline would otherwise be joined to the new record.
+    joined = False
+    if path.exists() and path.stat().st_size:
+        with path.open("rb") as handle:
+            handle.seek(-1, 2)
+            joined = handle.read(1) != b"\n"
     with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(_canonical(record) + "\n")
+        handle.write(("\n" if joined else "") + _canonical(record) + "\n")
 
 
 @dataclass
@@ -130,7 +147,13 @@ def _valid(record: Any) -> bool:
     if not isinstance(record, dict) or not isinstance(record.get("id"), str):
         return False
     if record.get("kind") == FORECAST:
-        return all(isinstance(record.get(key), (int, float)) for key in ("p50", "p80", "p90"))
+        # Records from before 0.15 have no plan name and revise nothing.
+        optional = all(
+            isinstance(record[key], str) for key in ("plan_name", "revises") if key in record
+        )
+        return optional and all(
+            isinstance(record.get(key), (int, float)) for key in ("p50", "p80", "p90")
+        )
     if record.get("kind") == SCORE:
         return isinstance(record.get("actual_s"), int)
     return False
@@ -164,6 +187,12 @@ def latest_scores(scores: Sequence[Record]) -> dict[str, Record]:
     for score in scores:
         latest[score["id"]] = score
     return latest
+
+
+def unscored(ledger: Ledger) -> list[Record]:
+    """Forecasts with no score yet, in ledger order."""
+    scored = latest_scores(ledger.scores)
+    return [record for key, record in ledger.forecasts.items() if key not in scored]
 
 
 # Scoring. A score compares a forecast with what happened. With a session, the actual is that

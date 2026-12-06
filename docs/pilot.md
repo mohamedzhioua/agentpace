@@ -79,7 +79,7 @@ For each cycle it asks:
 
 It also asks for your setup time, the planning decision the range changed (scope, how many agents, when to start), or "none" and why, what got in the way, and whether you stopped.
 
-**Paste only the numbers the CLI printed.** Never paste prompts, code, task ids, file paths, your `~/.agentpace/secret` file, or the forecast ledger `~/.agentpace/forecasts.jsonl`. The ledger holds your plans; it stays on your machine.
+**Paste only the numbers the CLI printed.** Never paste prompts, code, task ids, plan names, file paths, your `~/.agentpace/secret` file, or the forecast ledger `~/.agentpace/forecasts.jsonl`. The ledger holds your plans; it stays on your machine.
 
 ## Words
 

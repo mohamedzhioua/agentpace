@@ -551,6 +551,17 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 - **Nothing else moved.** No number, method or `--json` key changed, and the first line of the output is the same. Of the skills' frontmatter, only the pace-estimate description changed: it now names "ranges for the plan total on the session clock".
 - **Carried from the reviews of 0.13.2 and 0.13.3.** The report and section 6 no longer call the time-split whole-session test the forward test, which is the locked holdout, and they say that a session counts in the week it began, with every run it made later.
 
+### Ruling for the December 2026 plan (P4a, plan names, 0.15.0)
+
+Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-astra). A forecast can now carry a plan name and the forecast it revises, so a user can tell their forecasts apart and follow a plan through its revisions.
+
+- **A plan name is the user's own text.** `estimate --record --plan-name NAME` stores it as `plan_name`. It is free text, kept only in the local ledger and never shared. agentpace puts no path in it: the name is never taken from the plan's file name, and what the user types is stored as typed. It is one line of at most 80 characters.
+- **A revision is a new forecast.** `--revises ID` stores `revises: <id>` on the new forecast, and the original forecast is never edited. The id must name a recorded forecast exactly. A missing one is refused before anything is printed, with the ledger unchanged, and is never guessed. There is no new record kind, and a forecast recorded without either flag has the same fields as before, and its id is computed the same way.
+- **`score` lists what waits.** Without an id, it lists the forecasts not yet scored, with their id, issue date, P80, plan name and the forecast each revises, above its closing line.
+- **Matching uses the batch,** never a raw session id.
+- **Still out:** `score` matching the last session by itself (see the ruling for 0.9). **Still declined:** a clock field in the forecast ledger (see the ruling for the 0.14 round).
+- **The flag is `--plan-name`, not `--plan`,** because the positional plan file is already `plan`, and `--plan NAME` would invite `--plan plan.json`. `--plan` itself is refused, so a shortened flag cannot store a file name.
+
 ## 12. Sources
 
 Repos, audited at: `kiloloop/agent-estimate@8857979`, `MMMProd-Org/claude-eta@5448ae4` (the `mmmprod/claude-eta` URL redirects there), `ZhangHanDong/agent-estimation@71a4697`, `ecappa/web-dev-estimation@c61fb1c`, `MedAdemBHA/mythical-agent-month@b60165f`.
