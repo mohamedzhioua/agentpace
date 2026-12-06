@@ -150,8 +150,10 @@ def values(
     forward = dict.fromkeys(
         (
             "locked_sessions",
+            "locked_plan_p50",
             "locked_plan_p80",
             "locked_plan_p90",
+            "locked_plan_width",
             "locked_task_p80",
             "locked_weekly_p80",
         ),
@@ -164,8 +166,10 @@ def values(
         forward = {
             # One whole-session forecast per qualifying session, so this counts the plan figures.
             "locked_sessions": str(locked["qualifying_sessions"]),
+            "locked_plan_p50": f"{locked_plan['coverage50']:.0f}%",
             "locked_plan_p80": f"{locked_plan['coverage80']:.0f}%",
             "locked_plan_p90": f"{locked_plan['coverage90']:.0f}%",
+            "locked_plan_width": f"{locked_plan['width']:.1f}x",
             "locked_task_p80": ci(
                 locked_ours["coverage80"], locked["intervals"]["coverage80"], 1, "%"
             ),

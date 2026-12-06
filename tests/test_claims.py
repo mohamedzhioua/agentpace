@@ -363,21 +363,32 @@ class ProjectPlans(unittest.TestCase):
         self.assertNotIn("one contributor", bullet)
         self.assertIn("never chooses the method", bullet)
         self.assertIn("docs/backtest.md#whole-sessions-projects-held-out-oracle-structure", bullet)
-        self.assertIn("This is the forward test of plan totals.", self.readme)
+        self.assertNotIn("forward test of plan totals", self.readme)
         self.assertNotIn("This is the only direct test of plan totals.", self.readme)
 
 
 LOCKED_CLAIMS = (
     "locked_sessions",
+    "locked_plan_p50",
     "locked_plan_p80",
     "locked_plan_p90",
+    "locked_plan_width",
     "locked_task_p80",
     "locked_weekly_p80",
 )
 
+# The forward test's sentence, fixed word for word, with each claim shown by its name.
+FORWARD_TEST = (
+    "On {locked_sessions} whole sessions from those weeks the P80 covered {locked_plan_p80} "
+    "and the P90 {locked_plan_p90}; a single task's P80 covered {locked_task_p80}, and week by "
+    "week it ran from {locked_weekly_p80}. This is the forward test. Coverage above target is "
+    "also a miss, on the cautious side: on those sessions the P50 covered {locked_plan_p50}, "
+    "and the P90 was typically {locked_plan_width} the P50."
+)
+
 
 class LockedHoldout(unittest.TestCase):
-    """The forward test reaches the README only through five claims read from the locked holdout."""
+    """The forward test reaches the README only through claims read from the locked holdout."""
 
     @classmethod
     def setUpClass(cls):
@@ -398,7 +409,14 @@ class LockedHoldout(unittest.TestCase):
         locked = {
             "status": "ok",
             "qualifying_sessions": 23,
-            "plans": {"agentpace": {"coverage80": 78.26, "coverage90": 91.3}},
+            "plans": {
+                "agentpace": {
+                    "coverage50": 52.17,
+                    "coverage80": 78.26,
+                    "coverage90": 91.3,
+                    "width": 2.84,
+                }
+            },
             "tracks": {"pre-run": {winner: {"session": {"coverage80": 76.54}}}},
             "intervals": {"coverage80": [70.12, 83.98]},
         }
@@ -409,7 +427,7 @@ class LockedHoldout(unittest.TestCase):
         known = self.known(locked, weeks)
         self.assertEqual(
             [known[name] for name in LOCKED_CLAIMS],
-            ["23", "78%", "91%", "76.5% (CI 70.1% to 84.0%)", "64% to 94%"],
+            ["23", "52%", "78%", "91%", "2.8x", "76.5% (CI 70.1% to 84.0%)", "64% to 94%"],
         )
         # The selection weeks still set the headline spread.
         self.assertEqual(known["weekly_p80"], claims.values(self.rows, self.report)["weekly_p80"])
@@ -426,12 +444,11 @@ class LockedHoldout(unittest.TestCase):
         ]
         known = claims.values(self.rows, self.report)
         self.assertEqual(known["locked_sessions"], str(locked["qualifying_sessions"]))
-        self.assertEqual(
-            known["locked_plan_p80"], f"{locked['plans']['agentpace']['coverage80']:.0f}%"
-        )
-        self.assertEqual(
-            known["locked_plan_p90"], f"{locked['plans']['agentpace']['coverage90']:.0f}%"
-        )
+        plan = locked["plans"]["agentpace"]
+        self.assertEqual(known["locked_plan_p50"], f"{plan['coverage50']:.0f}%")
+        self.assertEqual(known["locked_plan_p80"], f"{plan['coverage80']:.0f}%")
+        self.assertEqual(known["locked_plan_p90"], f"{plan['coverage90']:.0f}%")
+        self.assertEqual(known["locked_plan_width"], f"{plan['width']:.1f}x")
         low, high = locked["intervals"]["coverage80"]
         self.assertEqual(
             known["locked_task_p80"],
@@ -441,7 +458,7 @@ class LockedHoldout(unittest.TestCase):
 
     def test_not_available_unless_it_ran(self):
         locked = {
-            "status": "not enough data (12 of 20 sessions with 3+ runs)",
+            "status": "not enough data (12 of 20 sessions with 5+ runs)",
             "folds": ["2027-W01"],
             "min_sessions": 20,
             "qualifying_sessions": 12,
@@ -453,7 +470,7 @@ class LockedHoldout(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(known[name], "not available")
 
-    def test_the_readme_carries_the_five_markers_after_the_status(self):
+    def test_the_readme_carries_the_markers_after_the_status(self):
         paragraph = next(
             line for line in self.readme.splitlines() if "<!-- claim:locked_status -->" in line
         )
@@ -461,7 +478,8 @@ class LockedHoldout(unittest.TestCase):
         for name in LOCKED_CLAIMS:
             self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
             self.assertIn(f"<!-- claim:{name} -->", after)
-        self.assertIn("This is the forward test. Every interval below", after)
+        named = claims._MARKER.sub(lambda match: "{" + match.group(1) + "}", paragraph)
+        self.assertIn(f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval below", named)
 
 
 if __name__ == "__main__":
