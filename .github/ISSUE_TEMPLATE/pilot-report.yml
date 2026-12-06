@@ -10,7 +10,7 @@ body:
 
         **Paste only the numbers the CLI printed.** Issues are public. Leave out project, client and employer names. Never paste prompts, code, task ids, plan names, file paths, your `~/.agentpace/secret` file, or the forecast ledger (`~/.agentpace/forecasts.jsonl`).
 
-        The range is the plan total on the session clock. No allowance for the human part is added to it, so give any review, testing or decision time as your own figure, apart from the actual.
+        The range is the plan total on the session clock. A one-run score is compared with its one task's row (agent run time) instead, and the `Forecast` line that `agentpace score` printed says so: report the numbers on that line. No allowance for the human part is added to either, so give any review, testing or decision time as your own figure, apart from the actual.
   - type: input
     id: version
     attributes:
@@ -42,9 +42,10 @@ body:
     id: cycle1
     attributes:
       label: Cycle 1
-      description: The forecast's P50, P80 and P90 as printed, the actual, whether it came from `--session` or `--actual`, and the ISO week. Leave it empty if you stopped before any cycle.
+      description: The P50, P80 and P90 on the `Forecast` line that `agentpace score` printed, whether they are the plan total or one task, the actual, whether it came from `--session` or `--actual`, and the ISO week. Leave it empty if you stopped before any cycle.
       value: |
         Forecast (P50, P80, P90):
+        Compared with (plan total or one task):
         Actual:
         Source (--session or --actual):
         ISO week:
@@ -55,6 +56,7 @@ body:
       description: The same for the second cycle, in a different ISO week. Leave it empty if you stopped after cycle 1.
       value: |
         Forecast (P50, P80, P90):
+        Compared with (plan total or one task):
         Actual:
         Source (--session or --actual):
         ISO week:

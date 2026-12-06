@@ -47,13 +47,13 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
    agentpace score <id> --session <ref>
    ```
 
-   The actual is the span of that session's completed runs on the session clock. It fits only when that one session held all of this plan's work and nothing else. It is refused when the session has fewer than 2 completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
+   The actual is the span of that session's completed runs on the session clock. It fits only when that one session held all of this plan's work and nothing else. From agentpace 0.16.0, a plan of one task can score against a session of one completed run, such as a single Codex turn; that run's duration is then compared with the task's row, not the plan total, and the `Forecast` line of the output says so. An older install refuses a session of one run: upgrade it with `uv tool upgrade agentpace`. A plan of more than one task needs 2 or more completed runs. It is refused when the session has too few completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
 
    ```bash
    agentpace score <id> --actual "95 min"
    ```
 
-   Use `--actual` for a session with one run, a single Codex turn, work spread over several sessions, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
+   Use `--actual` for a plan of more than one task done in a session with one run, work spread over several sessions, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
 
 ### What to time when attesting with `--actual`
 
@@ -73,7 +73,8 @@ Open a [pilot report](https://github.com/mohamedzhioua/agentpace/issues/new?temp
 
 For each cycle it asks:
 
-- the forecast as printed: the P50, P80 and P90 of the plan total on the session clock;
+- the forecast as `agentpace score` printed it: the P50, P80 and P90 on its `Forecast` line;
+- what those numbers are: the plan total on the session clock, or, when that line reads `its one task (agent run time)`, the one task's row a one-run score is compared with;
 - the actual, and where it came from: `--session` or `--actual`;
 - the ISO week.
 
@@ -83,4 +84,4 @@ It also asks for your setup time, the planning decision the range changed (scope
 
 ## Words
 
-The range is the plan total on the session clock: agent runs and the gaps between them, each gap up to the idle cap. The per-task rows are agent run time. No allowance for the human part is added to the total. Please use the same words in the report, so every report reads the numbers the same way.
+The range is the plan total on the session clock: agent runs and the gaps between them, each gap up to the idle cap. The per-task rows are agent run time. A one-run score is compared with its one task's row, so call those numbers the task's row, not the plan total. No allowance for the human part is added to the total. Please use the same words in the report, so every report reads the numbers the same way.

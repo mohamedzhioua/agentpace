@@ -14,6 +14,7 @@ from agentpace import cli, forecasts, paths, pseudonym, render, schema
 from agentpace.adapters import get_adapter
 from agentpace.adapters.base import RawRun
 from agentpace.cache import RunCache
+from tests import test_codex
 from tests.synthetic import dataset, row, write_store
 from tests.test_skills import BANNED_PHRASES
 
@@ -25,6 +26,7 @@ PLAN = {
         {"id": "b", "kind": "docs", "depends_on": ["a"]},
     ],
 }
+ONE_TASK = {"agent_cap": 1, "tasks": [{"id": "a", "kind": "feature"}]}
 
 
 class Durations(unittest.TestCase):
@@ -422,6 +424,7 @@ class RecordCommand(unittest.TestCase):
 
 ISSUED = "2026-11-02T09:00:00Z"  # Monday of 2026-W45
 ISSUED_EPOCH = forecasts.parse_issued(ISSUED)
+TASK_ROW = {"id": "a", "p50": 600.0, "p80": 640.0, "p90": 900.0, "cell": "all"}
 
 
 class ScoreCommand(RecordCommand):
@@ -432,7 +435,17 @@ class ScoreCommand(RecordCommand):
         self.secret = pseudonym.load_secret(paths.home())
         self.batch = pseudonym.batch(self.secret, "session-1")
 
-    def forecast(self, quoted=None, p50=600.0, p80=1200.0, p90=1800.0, issued_at=ISSUED, **named):
+    def forecast(
+        self,
+        quoted=None,
+        p50=600.0,
+        p80=1200.0,
+        p90=1800.0,
+        issued_at=ISSUED,
+        plan=PLAN,
+        tasks=(),
+        **named,
+    ):
         result = {
             "method": "shrunk",
             "seed": 1,
@@ -442,13 +455,13 @@ class ScoreCommand(RecordCommand):
             "p50": p50,
             "p80": p80,
             "p90": p90,
-            "tasks": [],
+            "tasks": list(tasks),
             "human": {"status": "not measured", "included_in_total": False},
         }
         record = forecasts.forecast_record(
             issued_at=issued_at,
             version="0.4.0",
-            plan_document=PLAN,
+            plan_document=plan,
             result=result,
             quoted=quoted,
             **named,
@@ -456,10 +469,18 @@ class ScoreCommand(RecordCommand):
         forecasts.append(paths.forecasts_file(), record)
         return record["id"]
 
-    def session(self, start_offset_s=60.0, week="2026-W45", spans=((0, 300), (200, 900))):
-        """Two local rows in one batch, and the matching runs in the ingest cache."""
+    def session(
+        self, start_offset_s=60.0, week="2026-W45", spans=((0, 300), (200, 900)), outcome=None
+    ):
+        """Local rows in one batch, two by default, and the matching runs in the ingest cache."""
         rows = [
-            row(batch=self.batch, week=week, offset_s=offset, duration_s=length)
+            row(
+                batch=self.batch,
+                week=week,
+                offset_s=offset,
+                duration_s=length,
+                outcome=outcome or "completed",
+            )
             for offset, length in spans
         ]
         write_store(paths.local_runs(), rows)
@@ -478,7 +499,7 @@ class ScoreCommand(RecordCommand):
                 edit_calls=0,
                 tokens=None,
                 errors=0,
-                outcome="completed",
+                outcome=outcome or "completed",
                 session="session-1",
             )
             cache.store(f"/x/agent-{index}.jsonl", [[1, 1]], [run])
@@ -604,6 +625,100 @@ class ScoreCommand(RecordCommand):
         self.assertTrue(line.endswith("revises bad\\nline \\u2192"))
         self.assertEqual(len(out.splitlines()), 5)
 
+    def one_task(self, **named):
+        """A one-task forecast whose task row sits well below its plan total."""
+        return self.forecast(
+            plan=ONE_TASK, tasks=[TASK_ROW], p50=1200.0, p80=1800.0, p90=2400.0, **named
+        )
+
+    def test_one_run_scores_a_one_task_forecast_on_its_task_row(self):
+        # 660 s lies between the task row's P80 (640 s) and the plan total's P80 (1800 s).
+        key = self.one_task(quoted="15 min")
+        self.session(spans=((0, 660),))
+        code, out, err = self.run_cli("score", key, "--session", f"{self.batch}:0")
+        self.assertEqual(code, 0, err)
+        (score,) = self.scores()
+        self.assertEqual(
+            (score["actual_s"], score["source"], score["verified"], score["basis"]),
+            (660, "session", True, "task"),
+        )
+        self.assertEqual(score["session"], self.batch)
+        self.assertIn(f"Forecast {key}, its one task (agent run time): P50 10 min", out)
+        self.assertIn("Within: P50 no, P80 no, P90 yes", out)
+        self.assertIn("compared with the task row, not the plan total", out)
+        # The quote is compared with the task row's P50 too: on the plan total's it was closer.
+        self.assertFalse(score["quote_closer"])
+        self.assertIn("not closer than the P50", out)
+        for phrase in BANNED_PHRASES:
+            self.assertNotIn(phrase.lower(), out.lower())
+
+    def test_a_plan_total_score_records_no_basis(self):
+        key = self.forecast()
+        self.session()
+        self.run_cli("score", key, "--session", self.batch)
+        self.run_cli("score", key, "--actual", "2h")
+        self.assertEqual([score.get("basis", "none") for score in self.scores()], ["none"] * 2)
+
+    def assert_refused(self, key, message):
+        before = paths.forecasts_file().read_bytes()
+        code, out, err = self.run_cli("score", key, "--session", self.batch)
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertIn(message, err)
+        self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_a_session_with_no_completed_run_is_refused(self):
+        key = self.one_task()
+        self.session(spans=((0, 660),), outcome="failed")
+        self.assert_refused(key, "that session has no completed local runs")
+
+    def test_one_run_is_refused_for_a_plan_of_several_tasks(self):
+        key = self.forecast(tasks=[TASK_ROW, {**TASK_ROW, "id": "b"}])
+        self.session(spans=((0, 660),))
+        self.assert_refused(key, "fewer than 2 completed local runs")
+
+    def test_one_run_that_started_before_the_forecast_is_refused(self):
+        key = self.one_task()
+        self.session(start_offset_s=-60.0, spans=((0, 660),))
+        self.assert_refused(key, "started before the forecast")
+
+    def test_one_run_without_a_cached_start_is_refused(self):
+        key = self.one_task()
+        write_store(paths.local_runs(), [row(batch=self.batch, week="2026-W45")])
+        self.assert_refused(key, "cannot verify this session started after the forecast")
+
+    def test_one_run_is_refused_when_the_forecast_holds_no_task_row(self):
+        key = self.forecast(plan=ONE_TASK, tasks=[{**TASK_ROW, "p80": None}])
+        self.session(spans=((0, 660),))
+        self.assert_refused(key, "holds no task row to compare one run with")
+
+    def test_the_summary_reads_each_score_on_its_basis(self):
+        for index in range(5):
+            key = self.one_task(issued_at=f"2026-11-0{index + 2}T09:00:00Z")
+            record = forecasts.score_record(
+                forecasts.read(paths.forecasts_file()).forecasts[key],
+                actual_s=660,
+                source="session",
+                verified=True,
+                scored_at=ISSUED,
+                basis=forecasts.TASK_BASIS,
+            )
+            forecasts.append(paths.forecasts_file(), record)
+        summary = forecasts.summarize(forecasts.read(paths.forecasts_file()))
+        self.assertEqual(summary.within, {"p50": 0.0, "p80": 0.0, "p90": 1.0})
+
+    def test_a_score_with_an_unknown_basis_is_skipped(self):
+        key = self.forecast()
+        for basis in ("task", "plan"):
+            forecasts.append(
+                paths.forecasts_file(),
+                {"kind": "score", "id": key, "actual_s": 60, "basis": basis},
+            )
+        ledger = forecasts.read(paths.forecasts_file())
+        self.assertEqual(([s["basis"] for s in ledger.scores], ledger.skipped), (["task"], 1))
+        # This forecast has no task row, so its task score is not compared.
+        self.assertEqual(forecasts.summarize(ledger).scored, 0)
+
     def test_an_unknown_id_is_a_clean_error(self):
         code, _, err = self.run_cli("score", "deadbeef", "--actual", "1h")
         self.assertNotEqual(code, 0)
@@ -614,6 +729,96 @@ class ScoreCommand(RecordCommand):
         self.session()
         self.run_cli("score", key, "--session", self.batch)
         self.assertNotIn(self.secret.hex(), paths.forecasts_file().read_text(encoding="utf-8"))
+
+
+class CodexOneRun(test_codex.Temp):
+    """A synthetic Codex rollout, ingested for real, scored through the CLI. The start lookup is
+    the real one: the cache the ingest filled, keyed by the hashed session id."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.root / "runs.jsonl"
+        schema.write_rows(self.data, dataset())
+        self.plan = self.root / "plan.json"
+        self.plan.write_text(json.dumps(ONE_TASK), encoding="utf-8")
+
+    def record(self, plan=None, issued_at="2026-11-02T08:00:00Z"):
+        """`estimate --record`, issued an hour before the rollout's first turn."""
+        if plan is not None:
+            self.plan.write_text(json.dumps(plan), encoding="utf-8")
+        with mock.patch.object(forecasts, "utc_now", return_value=issued_at):
+            code, _, err = self.run_cli(
+                "estimate", str(self.plan), "--data", str(self.data), "--draws", "300", "--record"
+            )
+        self.assertEqual(code, 0, err)
+        (key,) = list(forecasts.read(paths.forecasts_file()).forecasts)[-1:]
+        return key
+
+    def one_turn(self):
+        self.write([test_codex.meta(), *test_codex.turn(0, 600, "t1")])
+
+    def test_one_codex_turn_scores_a_one_task_forecast_verified(self):
+        key = self.record()
+        self.one_turn()
+        (run,), _ = self.ingest()
+        code, out, err = self.run_cli("score", key, "--session", f"{run['batch']}:0")
+        self.assertEqual(code, 0, err)
+        (score,) = forecasts.read(paths.forecasts_file()).scores
+        self.assertEqual(
+            (score["actual_s"], score["source"], score["verified"], score["basis"]),
+            (run["duration_s"], "session", True, "task"),
+        )
+        forecast = forecasts.read(paths.forecasts_file()).forecasts[key]
+        self.assertIn(f"P80 {render.duration(forecast['tasks'][0]['p80'])}", out)
+
+    def test_one_codex_turn_is_refused_for_a_plan_of_several_tasks(self):
+        key = self.record(plan=PLAN)
+        self.one_turn()
+        (run,), _ = self.ingest()
+        before = paths.forecasts_file().read_bytes()
+        code, _, err = self.run_cli("score", key, "--session", run["batch"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("fewer than 2 completed local runs", err)
+        self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_one_codex_turn_before_the_forecast_is_refused(self):
+        key = self.record(issued_at="2026-11-02T09:05:00Z")
+        self.one_turn()
+        (run,), _ = self.ingest()
+        before = paths.forecasts_file().read_bytes()
+        code, _, err = self.run_cli("score", key, "--session", run["batch"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("started before the forecast", err)
+        self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_a_session_ingested_only_at_another_idle_cap_cannot_verify_one_run(self):
+        key = self.record()
+        self.one_turn()
+        code, _, err = self.run_cli(
+            "ingest", str(self.history), "--source", "codex", "--idle-cap", "600"
+        )
+        self.assertEqual(code, 0, err)
+        (run,) = schema.read_rows(paths.local_runs())
+        before = paths.forecasts_file().read_bytes()
+        code, _, err = self.run_cli("score", key, "--session", run["batch"])
+        self.assertNotEqual(code, 0)
+        self.assertIn("cannot verify this session started after the forecast", err)
+        self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_a_default_cap_ingest_into_another_file_still_proves_the_start(self):
+        # The start comes from the cache, which any default-cap ingest fills, whatever file it
+        # wrote. The store's own cap is shown in a note, not enforced (DESIGN 11, 0.14 round).
+        key = self.record()
+        self.one_turn()
+        for extra in (("--idle-cap", "600"), ("--out", str(self.root / "other.jsonl"))):
+            code, _, err = self.run_cli("ingest", str(self.history), "--source", "codex", *extra)
+            self.assertEqual(code, 0, err)
+        (run,) = schema.read_rows(paths.local_runs())
+        code, _, err = self.run_cli("score", key, "--session", run["batch"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("runs.jsonl was filled with a 600 s idle cap", err)
+        (score,) = forecasts.read(paths.forecasts_file()).scores
+        self.assertEqual((score["verified"], score["basis"]), (True, "task"))
 
 
 if __name__ == "__main__":

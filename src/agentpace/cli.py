@@ -445,7 +445,7 @@ def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
         note = clock.session_note(clock.store_cap(store, local), store.name)
         rows = [r for r in local if r["batch"] == batch and r["outcome"] == "completed"]
         try:
-            actual = forecasts.check_session(forecast, rows, _first_cached_start(batch))
+            actual, basis = forecasts.check_session(forecast, rows, _first_cached_start(batch))
         except forecasts.ScoreRefused as refused:
             raise ValueError(str(refused)) from None
         record = forecasts.score_record(
@@ -455,9 +455,13 @@ def _score_one(args: argparse.Namespace, ledger: forecasts.Ledger) -> int:
             verified=True,
             scored_at=forecasts.utc_now(),
             session=batch,
+            basis=basis,
         )
         source = (
-            "that session's span on its own clock: agent runs plus the gaps between them, "
+            "that session's one completed run: its duration on its own clock, "
+            "compared with the task row, not the plan total"
+            if basis == forecasts.TASK_BASIS
+            else "that session's span on its own clock: agent runs plus the gaps between them, "
             "each gap up to the idle cap"
         )
     forecasts.append(paths.forecasts_file(), record)
@@ -803,7 +807,8 @@ def build_parser() -> argparse.ArgumentParser:
     score_cmd.add_argument(
         "--session",
         metavar="REF",
-        help="a session, or any run ref from `runs` (its session is used)",
+        help="a session, or any run ref from `runs` (its session is used); one run scores only "
+        "a plan of one task, against its task row",
     )
     score_cmd.add_argument("--actual", metavar="DURATION", help='your own figure, such as "2h"')
     score_cmd.set_defaults(handler=cmd_score)

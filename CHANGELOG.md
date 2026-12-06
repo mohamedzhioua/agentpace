@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-06
+
+### Added
+
+- `score <id> --session <ref>` takes a session with one completed run, such as a single Codex turn, when the forecast's plan has exactly one task. The run's duration is compared with that task's row (agent run time), not the plan total: the total also carries the throughput learned from sessions of 2 or more runs, while one run's span is just its duration. The output says so: its first line reads `Forecast <id>, its one task (agent run time):` and gives the task's row, and the `Actual:` line names the one completed run. A quote, when one was recorded, is compared with the task's P50.
+- Such a score is recorded with `"basis": "task"`. A score without the key was compared with the plan total, as every earlier score was. `agentpace score` with no id reads each score on its basis.
+
+### Changed
+
+- The refusal for a session with too few completed runs has new words. With none: "that session has no completed local runs; run `agentpace ingest`". With one, against a plan of more than one task: "that session has fewer than 2 completed local runs, and only a plan of one task scores against one run; run `agentpace ingest`, or use --actual to attest it". A one-task forecast that holds no task row is refused too. A script that matches the old line needs the new ones.
+- A score whose `basis` is anything but `task` is skipped and counted with the damaged lines, never guessed at. agentpace writes no other.
+- The pilot guide says one run scores from 0.16.0. The guide and the report form now ask for the P50, P80 and P90 on the `Forecast` line that `score` printed, and for what they were compared with: the plan total, or one task.
+
+The session is still one you name, and it still scores only when its cached start shows it began after the forecast; a refusal leaves the ledger unchanged. `--actual` still compares with the plan total. A session of 2 or more completed runs scores as before, and an existing ledger reads as before. agentpace 0.15.1 and earlier read a `"basis": "task"` score against the plan total, so read such a ledger with 0.16.0 or later. `estimate` output, `--json` and every published number are unchanged.
+
 ## 0.15.1 - 2026-12-06
 
 ### Added
