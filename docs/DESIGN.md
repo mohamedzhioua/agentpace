@@ -575,6 +575,17 @@ Fable 5.2 ruled on 2026-12-06.
 - **Its own patch,** not with P4d, so a hold or a rejection does not hold back the skills release.
 - **A `directory` branch.** The directory follows a `directory` branch, moved to each release after its PyPI check and never while the first listing is in review, so skill edits on `main` do not enter a review early.
 
+### Ruling for the December 2026 plan (P4b, one-run scoring, 0.16.0)
+
+Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-astra).
+
+- **One run can score a plan of one task.** `score <id> --session <ref>` takes a session with one completed run when the forecast's plan has exactly one task. A plan of more than one task still needs 2 or more completed runs. The user still names the session, and the week, cache and start-after-issue rules are unchanged (see the rulings for 0.4.0).
+- **The basis is the task row.** A one-run score compares the run's duration with the forecast's single task row, which is agent run time, not with the plan total. The total divides the work by a throughput learned only from sessions of 2 or more runs, while one run's span is just its duration, so against the total one-run work would fall within the range too often.
+- **In the ledger.** That score carries `"basis": "task"`. A score without the key was compared with the plan total, as every score before 0.16 was. The printed score, the summary and the quote comparison read the quantiles through the basis. A score with any other basis is skipped and counted, never guessed at. `--actual` stays on the plan total.
+- **Refused, with the ledger unchanged:** a session with no completed run; one completed run against a plan of more than one task; one completed run against a forecast that holds no task row.
+- **At `score` the idle cap is shown, not enforced, as at `estimate`.** The proof that a session began after the forecast is its earliest cached start, a raw time that no cap moves. Any default-cap ingest of the session fills it, whichever rows file that ingest wrote. So a store filled at another cap can still score verified: `score` prints its idle-cap note, and the ledger carries no clock (see the ruling for the 0.14 round).
+- **Still out:** `score` matching the last session by itself (see the ruling for 0.9).
+
 ## 12. Sources
 
 Repos, audited at: `kiloloop/agent-estimate@8857979`, `MMMProd-Org/claude-eta@5448ae4` (the `mmmprod/claude-eta` URL redirects there), `ZhangHanDong/agent-estimation@71a4697`, `ecappa/web-dev-estimation@c61fb1c`, `MedAdemBHA/mythical-agent-month@b60165f`.

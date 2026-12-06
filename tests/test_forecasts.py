@@ -791,7 +791,7 @@ class CodexOneRun(test_codex.Temp):
         self.assertIn("started before the forecast", err)
         self.assertEqual(paths.forecasts_file().read_bytes(), before)
 
-    def test_an_ingest_at_another_idle_cap_cannot_verify_one_run(self):
+    def test_a_session_ingested_only_at_another_idle_cap_cannot_verify_one_run(self):
         key = self.record()
         self.one_turn()
         code, _, err = self.run_cli(
@@ -804,6 +804,21 @@ class CodexOneRun(test_codex.Temp):
         self.assertNotEqual(code, 0)
         self.assertIn("cannot verify this session started after the forecast", err)
         self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_a_default_cap_ingest_into_another_file_still_proves_the_start(self):
+        # The start comes from the cache, which any default-cap ingest fills, whatever file it
+        # wrote. The store's own cap is shown in a note, not enforced (DESIGN 11, 0.14 round).
+        key = self.record()
+        self.one_turn()
+        for extra in (("--idle-cap", "600"), ("--out", str(self.root / "other.jsonl"))):
+            code, _, err = self.run_cli("ingest", str(self.history), "--source", "codex", *extra)
+            self.assertEqual(code, 0, err)
+        (run,) = schema.read_rows(paths.local_runs())
+        code, _, err = self.run_cli("score", key, "--session", run["batch"])
+        self.assertEqual(code, 0, err)
+        self.assertIn("runs.jsonl was filled with a 600 s idle cap", err)
+        (score,) = forecasts.read(paths.forecasts_file()).scores
+        self.assertEqual((score["verified"], score["basis"]), (True, "task"))
 
 
 if __name__ == "__main__":

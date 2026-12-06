@@ -157,8 +157,8 @@ def _valid(record: Any) -> bool:
     if record.get("kind") == SCORE:
         # No basis means the plan total, as in every score before 0.16; the only one written
         # is the task row, and any other is skipped rather than guessed at.
-        basis = record.get("basis", TASK_BASIS)
-        return isinstance(record.get("actual_s"), int) and basis == TASK_BASIS
+        known = "basis" not in record or record["basis"] == TASK_BASIS
+        return isinstance(record.get("actual_s"), int) and known
     return False
 
 
