@@ -409,7 +409,7 @@ Fable 5.1 ruled on 2026-11-07.
   - A session score uses the backtest's plan-level actual, the session span on its own clock. That counts agent runs and the gaps between them, each gap up to the idle cap, so it is not wall clock (corrected in the ruling for 0.10).
   - It is verified only when the ingest cache shows the session's first run started at or after the forecast's issue time. It is refused when the cache cannot show that, or when the session's week precedes the issue week.
   - `--actual` is the attested path, and is always labeled so.
-  - Rates print only from 5 scored forecasts, and never enter the README.
+  - Rates print only from 5 scored forecasts (from 0.17.0, 5 in each group; see the ruling for P4c), and never enter the README.
   - No per-session human wait is reported, because turns cannot join batches by design. Only the user's overall measured wait is shown beside a score, never summed.
 - **Per-user calibration: deferred** until a second contributor exists.
   - With one contributor every implementation is identity and untestable on real data.
@@ -585,6 +585,16 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 - **Refused, with the ledger unchanged:** a session with no completed run; one completed run against a plan of more than one task; one completed run against a forecast that holds no task row.
 - **At `score` the idle cap is shown, not enforced, as at `estimate`.** The proof that a session began after the forecast is its earliest cached start, a raw time that no cap moves. Any default-cap ingest of the session fills it, whichever rows file that ingest wrote. So a store filled at another cap can still score verified: `score` prints its idle-cap note, and the ledger carries no clock (see the ruling for the 0.14 round).
 - **Still out:** `score` matching the last session by itself (see the ruling for 0.9).
+
+### Ruling for the December 2026 plan (P4c, rates apart, 0.17.0)
+
+Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-astra). Until now verified and attested scores were rated in one pool.
+
+- **Two groups, split after the latest score wins.** `score` with no id takes the latest score of each forecast first, then splits the forecasts: scored from a session (verified), or with an actual the user gave (attested). A new score can move a forecast between the groups. A score record that does not say `"verified": true` counts as attested, never as verified.
+- **Five in a group.** Each group prints its within-range rates and pinball loss only from 5 scored forecasts, and its quote comparison only from 5 scored forecasts with a parseable quote. This amends "Rates print only from 5 scored forecasts" in the rulings for 0.4.0. No pooled rate is printed.
+- **The quote is never called verified.** The quote lines read "Quoted timelines against actuals verified by your sessions" and "Quoted timelines against actuals attested by you". The group names where the actual came from; the quote stays unverified, as ruled for 0.9.
+- **Each score on its own basis.** Inside a group, a one-run score is read against its task row and any other against the plan total, as recorded on the score.
+- **Kept:** the pooled fields of `Summary`, for its callers and tests; the summary text never reads them. **Still true:** rates never enter the README.
 
 ## 12. Sources
 
