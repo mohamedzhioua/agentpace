@@ -48,7 +48,7 @@ Pooled winner: `global`. Baselines on the same sessions:
 
 ## Time split, pre-run
 
-Train on earlier weeks, test on 2026-W42, 2026-W43, 2026-W44, 2026-W45. This is the honest forecast and the headline.
+Train on sessions that began in earlier weeks, test on sessions that began in 2026-W42, 2026-W43, 2026-W44, 2026-W45. A session counts in the week it began, with every run it made later. This is the honest forecast and the headline.
 
 Each session counts equally:
 
@@ -238,7 +238,7 @@ The estimator does not use the harness. Each harness is shown on its own, from t
 
 ## Whole sessions (oracle-structure)
 
-Each of 64 held-out sessions with at least 5 completed runs is treated as a plan. This is the forward test of plan totals; the next section holds out projects instead of weeks. Real dependencies are not recorded, so the critical path falls back to the longest run, and the observed peak concurrency stands in for the agent cap, even though that peak is itself an outcome. It tests the throughput and session terms, not dependency planning.
+Each of 64 held-out sessions with at least 5 completed runs is treated as a plan. These sessions come from the weeks that chose the method; the forward test is the locked holdout below, which scores whole sessions from later weeks once it has enough of them. The next section holds out projects instead of weeks. Real dependencies are not recorded, so the critical path falls back to the longest run, and the observed peak concurrency stands in for the agent cap, even though that peak is itself an outcome. It tests the throughput and session terms, not dependency planning.
 
 | Method | MAPE | MdAPE | MALE | P50 cov. | P80 cov. | P90 cov. | P90/P50 | Pinball |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
