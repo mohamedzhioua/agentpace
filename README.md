@@ -167,6 +167,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace estimate <plan> --review-capacity "4 PRs a day"` | The same, with your stated review capacity shown on its own line as yours: not measured, not applied to the range |
 | `agentpace estimate <plan> --data ~/.agentpace/runs.jsonl` | The same, from your own ingested runs only |
 | `agentpace estimate <plan> --record --quoted "3 weeks"` | Keep the forecast on your machine to score later, with any timeline someone already quoted |
+| `agentpace compare <plan-a> <plan-b>` | Two plans' P50, P80 and P90 side by side on the same data, with the difference: a scenario difference, not a proven saving |
 | `agentpace ingest [path]` | Read local agent history into rows |
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |

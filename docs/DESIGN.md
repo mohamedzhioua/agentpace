@@ -605,6 +605,19 @@ Fable 5.2 ruled on 2026-12-06; Codex was at its usage limit, so Fable ruled alon
 - **Frontmatter unchanged.** Neither description names scoring, so smoke prompt 9 runs as five turns of one session. It tests the skill body, not whether a new session finds it.
 - **A store of published rows.** The `score --session` test on published rows stands in the start lookup alone: a published batch is keyed by its contributor's secret, so no other home's cache can hold its start.
 
+### Ruling for the December 2026 plan (P6, `compare`, 0.18.0)
+
+Fable 5.2 ruled on 2026-12-07, with an independent opinion from Codex (gpt-6-astra). `agentpace compare A B` puts two plans side by side on one fit, for "what if the scope, the dependencies or the number of agents changed".
+
+- **Each side is `estimate`.** The rows are fitted once. Each plan is simulated with the same seed and draws and its own random stream, so each side's text is what `estimate` prints for that plan, with its idle-cap line, human part line and warnings, and each side of `--json` is what `estimate --json` prints. `cmd_estimate` and the estimator are unchanged.
+- **Named by position.** The sides are `Plan A` and `Plan B`, the first and second file, and `a` and `b` in `--json`. No file path is printed, as no error names one.
+- **A difference, not a saving.** The table gives the P50, P80 and P90 of both totals on the session clock and B minus A. Its last line is fixed: a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.
+- **What a gap between caps rests on.** Each cap reads one group of recorded sessions by peak concurrency, and a session above the cap counts at the cap. One line per side gives the parallelism and its session count. When the caps differ, one sentence follows, and each is printed only where it holds: the same tasks on different groups, where the gap rests on those sessions alone, because the shared seed gives both sides the same work draw for draw; the same tasks on one group with no session above the lower cap, where the totals match and the data cannot tell the caps apart; the same tasks on one group with a session above the lower cap, where the gap rests on that limit alone; and different tasks, where the gap does not show what the caps alone change. This supersedes the two sentences first ruled for P6, which were false once the tasks differed or the lower cap limited a session.
+- **A larger cap can give a longer total.** The groups are kept non-decreasing in their median only (section 5). On the 0.18.0 seed the groups are peaks 1, 2, 3, 4, 5 to 6 and 7 to 16, with 27, 35, 46, 10, 9 and 6 sessions, and `examples/plan.json` has a longer total at cap 5 than at cap 4 in all three rows. `compare` then names the rows and says this does not show that more agents slow the same work. The pooling is not changed: that is a change of method, with its own ruling and backtest.
+- **Nothing to say without a cap difference.** Equal caps, or no parallelism learned, print none of these sentences.
+- **Kept out:** `--record`, `--plan-name`, `--revises`, `--quoted` and `--review-capacity`, since `compare` records nothing; `--use-size`, `--turns`, `--example` and stdin; a comparison block in `--json`, which holds the two plan objects only; any skill edit.
+- **The three tables in `docs/cli.md` are from the 0.18.0 seed** and say so. They are not claims and are not regenerated at a data release.
+
 ## 12. Sources
 
 Repos, audited at: `kiloloop/agent-estimate@8857979`, `MMMProd-Org/claude-eta@5448ae4` (the `mmmprod/claude-eta` URL redirects there), `ZhangHanDong/agent-estimation@71a4697`, `ecappa/web-dev-estimation@c61fb1c`, `MedAdemBHA/mythical-agent-month@b60165f`.
