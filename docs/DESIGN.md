@@ -547,7 +547,7 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 
 - **Two reversals.** The CLI's human part line now ends "State the human part separately; do not derive it from the plan total." Its measured form ends "Do not derive the human part from the plan total." Step 7 of the portable prompt now says not to derive the human part "from that total".
 - **Three meanings.** The total is named on the session clock. The skills never say the human part is "not included", "left out" or "excluded", because no allowance for it is added and waits shorter than the idle cap sit inside the session clock. Per-task rows are agent run time. The three gate smoke prompts 1, 3, 5, 6 and 7; prompts 4, 4b and 8 keep their own criteria.
-- **No adding.** The skills never tell the user to add the human part to the total or to count it on top. Waits shorter than the idle cap already sit inside the session clock, so they would be counted twice.
+- **No adding.** The skills never tell the user to add the human part to the total or to count it on top. Waits shorter than the idle cap already sit inside the session clock, so they would be counted twice. The first run of prompt 1 failed on "treat that as a separate amount on top", under a correct block, so one amendment at the review added this rule to both skills and to the smoke check. The five gated prompts were then run again once, and all five passed; prompts 4, 4b and 8 passed the first run and were not run again.
 - **Nothing else moved.** No number, method or `--json` key changed, and the first line of the output is the same. Of the skills' frontmatter, only the pace-estimate description changed: it now names "ranges for the plan total on the session clock".
 
 ## 12. Sources
