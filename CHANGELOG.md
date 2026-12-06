@@ -4,6 +4,19 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-07
+
+### Added
+
+- **`agentpace compare A B` shows two plans side by side, on the same data.** The rows are fitted once and each plan is simulated with the same seed and draws, so each side is exactly what `agentpace estimate` prints for that plan: its total on the session clock, idle-cap line, human part line, task rows and warnings. Below them a table gives the P50, P80 and P90 of both totals, the difference, B minus A, and both `agent_cap` values. It takes `--data`, `--method`, `--use-risk`, `--draws`, `--seed` and `--json`. The sides are named by position, `Plan A` and `Plan B`; no file path is printed.
+- One line per side says what its parallelism was learned from: `agent_cap N: effective parallelism X, from S sessions`. When the two caps differ, one sentence says what the gap rests on. With the same tasks, that is the recorded sessions each cap reads; or nothing, when both caps read the same sessions and the totals match; or the cap's own limit, when the lower cap limits one of those sessions. When the tasks differ too, it says the gap does not show what the caps alone change.
+- When the plan with the larger cap has the longer total, `compare` names the rows and says this does not show that more agents slow the same work. On this release's seed, `examples/plan.json` is longer at cap 5 than at cap 4: the recorded groups are kept from falling in their median only.
+- The last line is fixed: `The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.`
+- `compare --json` prints `{"a": {...}, "b": {...}}`, each side the object `estimate --json` prints, with `idle_cap` when it is shown. The table and its sentences are text only.
+- `docs/pilot.md`: an optional step to compare two plans before recording the one you choose. The README's command table lists `compare`.
+
+`compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`, and reads no plan from stdin. A plan `estimate` would refuse exits 2 with the side named, before anything is printed. `estimate`, its output and `--json`, the method and every published number are unchanged. `docs/cli.md` has the reference, and DESIGN section 11 the ruling.
+
 ## 0.17.1 - 2026-12-06
 
 ### Changed
