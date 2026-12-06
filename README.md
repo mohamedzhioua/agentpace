@@ -189,12 +189,12 @@ There is also a [leaderboard](https://mohamedzhioua.github.io/agentpace/) of med
 
 Every number here comes from the published rows. `agentpace backtest` regenerates them, and CI fails if they drift. The headline scores Claude Code sessions, the population the method was chosen on. Codex is [scored on its own](docs/backtest.md#by-harness). The [full report](docs/backtest.md) has every split, every baseline and every loss.
 
-Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->ok<!-- /claim -->. Every interval below is a 95% bootstrap interval that resamples whole sessions.
+Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. A session counts in the week it began, with every run it made later. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->ok<!-- /claim -->. Every interval below is a 95% bootstrap interval that resamples whole sessions.
 
 <details>
 <summary>Every number, with intervals and baselines</summary>
 
-**Whole sessions.** Each of <!-- claim:plan_sessions -->64<!-- /claim --> later sessions with at least 5 completed runs was predicted from earlier weeks only. This is the forward test of plan totals. A second one, with whole projects held out, is listed under "Where it falls short" below.
+**Whole sessions.** Each of <!-- claim:plan_sessions -->64<!-- /claim --> later sessions with at least 5 completed runs was predicted from sessions that began in earlier weeks. This is the forward test of plan totals. A second one, with whole projects held out, is listed under "Where it falls short" below.
 
 | Forecast | Target | Got |
 |---|---:|---:|
