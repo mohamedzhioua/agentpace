@@ -163,6 +163,95 @@ def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
     return json.dumps(data, indent=2)
 
 
+SCENARIO_NOTE = (
+    "The table is a scenario difference between two plans on the same data, not a proven saving, "
+    "a linear speedup or a calendar deadline."
+)
+DIFFERENT_SESSIONS = (
+    "The two caps take their parallelism from different recorded sessions; the gap between the "
+    "totals rests on those sessions alone."
+)
+SAME_SESSIONS = (
+    "Both caps use the same recorded sessions, so the totals match; the data cannot tell these "
+    "caps apart."
+)
+
+
+def _difference(seconds: float) -> str:
+    """B minus A, signed, at the same two significant figures as the totals."""
+    text = duration(abs(seconds))
+    if text == "0 s":
+        return text
+    return f"{'+' if seconds > 0 else '-'}{text}"
+
+
+def parallelism_line(plan: PlanRange) -> str:
+    """What one side's parallelism was learned from."""
+    if plan.effective_parallelism is None:
+        return f"agent_cap {plan.agent_cap}: effective parallelism not learned yet, from 0 sessions"
+    return (
+        f"agent_cap {plan.agent_cap}: effective parallelism {plan.effective_parallelism:.2f}, "
+        f"from {count(plan.parallelism_sessions, 'session')}"
+    )
+
+
+def compare_table(a: PlanRange, b: PlanRange, same_group: bool | None) -> str:
+    """The two plan totals side by side with plain differences, B minus A, and what the gap rests
+    on. `same_group` is whether both caps took their parallelism from one recorded group of
+    sessions; None when no group sentence applies."""
+    lines = [
+        "Plan totals on the session clock, side by side:",
+        f"{'':<9}  {'A':>9}  {'B':>9}  {'B minus A':>10}",
+    ]
+    for name in ("p50", "p80", "p90"):
+        first, second = getattr(a, name), getattr(b, name)
+        lines.append(
+            f"{name.upper():<9}  {duration(first):>9}  {duration(second):>9}  "
+            f"{_difference(second - first):>10}"
+        )
+    lines += [
+        f"{'agent_cap':<9}  {a.agent_cap:>9}  {b.agent_cap:>9}",
+        parallelism_line(a),
+        parallelism_line(b),
+    ]
+    if same_group is not None:
+        lines.append(SAME_SESSIONS if same_group else DIFFERENT_SESSIONS)
+    lines.append(SCENARIO_NOTE)
+    return "\n".join(lines)
+
+
+def compare_text(
+    a: PlanRange,
+    b: PlanRange,
+    labels: tuple[str, str],
+    idle_cap: str | None,
+    same_group: bool | None,
+) -> str:
+    """Each side as `estimate` prints it, under its label, then the comparison table."""
+    return "\n".join(
+        [
+            f"Plan A: {labels[0]}",
+            plan_text(a, None, idle_cap),
+            "",
+            f"Plan B: {labels[1]}",
+            plan_text(b, None, idle_cap),
+            "",
+            compare_table(a, b, same_group),
+        ]
+    )
+
+
+def compare_json(a: PlanRange, b: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
+    """`{"a": ..., "b": ...}`, each the plan dict `estimate --json` prints."""
+    sides = {}
+    for key, plan in (("a", a), ("b", b)):
+        data = plan_dict(plan)
+        if idle_cap is not None:
+            data["idle_cap"] = idle_cap
+        sides[key] = data
+    return json.dumps(sides, indent=2)
+
+
 def score_text(forecast: dict[str, Any], score: dict[str, Any], source: str) -> str:
     """The forecast's quantiles are those of the score's basis: the plan total, or for one run,
     the single task row."""

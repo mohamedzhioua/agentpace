@@ -409,6 +409,57 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int]:
+    """One plan file for `compare`, refused as `estimate` refuses it, with the side named."""
+    plan = Path(name)
+    if not plan.is_file():
+        raise ValueError(f"plan {side}: no plan file at that path")
+    try:
+        document = json.loads(plan.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        raise ValueError(f"plan {side}: the plan is not valid JSON") from None
+    try:
+        return estimate.tasks_from_json(document, use_risk)
+    except ValueError as error:
+        raise ValueError(f"plan {side}: {error}") from None
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    """Two plans on one fit. Each side is the plan `estimate` gives on its own: the same rows,
+    seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
+    tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
+    tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
+    rows = _dataset(args.data)
+    caps = clock.estimate_caps(args.data)
+    # The rows are shared, so the note is printed once for both sides.
+    experimental = None if args.data else _experimental_rows_note(rows)
+    if experimental:
+        print(experimental, file=sys.stderr)
+    model = estimate.fit(rows, args.method)
+    human = _human_part(paths.turns_file())
+    plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
+    plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    if args.json:
+        print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None))
+        return 0
+    # The group is the throughput bucket each cap reads, not the cap itself. Equal caps, or no
+    # bucket at all, compare no parallelism, so neither group sentence is printed.
+    bucket_a, bucket_b = model.throughput(cap_a), model.throughput(cap_b)
+    same_group = None
+    if cap_a != cap_b and bucket_a is not None and bucket_b is not None:
+        same_group = (bucket_a.low, bucket_a.high) == (bucket_b.low, bucket_b.high)
+    print(
+        render.compare_text(
+            plan_a,
+            plan_b,
+            (args.plan_a, args.plan_b),
+            caps.line() if caps.shown else None,
+            same_group,
+        )
+    )
+    return 0
+
+
 def _first_cached_start(batch: str) -> float | None:
     """The earliest raw start of a session's runs, from the local ingest caches."""
     return _cached_starts().get(batch)
@@ -799,6 +850,27 @@ def build_parser() -> argparse.ArgumentParser:
     # Refused in `cmd_estimate`; it exists so that `--plan` is not read as `--plan-name`.
     estimate_cmd.add_argument("--plan", dest="plan_flag", help=argparse.SUPPRESS)
     estimate_cmd.set_defaults(handler=cmd_estimate)
+
+    compare_cmd = commands.add_parser(
+        "compare", help="two plans' P50/P80/P90 side by side, on the same data"
+    )
+    compare_cmd.add_argument("plan_a", metavar="A", help="the first plan's tasks JSON file")
+    compare_cmd.add_argument("plan_b", metavar="B", help="the second plan's tasks JSON file")
+    compare_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
+    compare_cmd.add_argument(
+        "--method", default=estimate.DEFAULT_METHOD, choices=[m.name for m in estimate.METHODS]
+    )
+    compare_cmd.add_argument(
+        "--use-risk",
+        action="store_true",
+        help="use each task's risk as written, as a recorded category (review and research agents "
+        "low, migration agents high, all else normal), even where no recorded run has that kind "
+        "at that risk; by default such a task takes its kind's recorded risk",
+    )
+    compare_cmd.add_argument("--draws", type=int, default=estimate.DEFAULT_DRAWS)
+    compare_cmd.add_argument("--seed", type=int, default=estimate.DEFAULT_SEED)
+    compare_cmd.add_argument("--json", action="store_true", help="machine-readable output")
+    compare_cmd.set_defaults(handler=cmd_compare)
 
     score_cmd = commands.add_parser(
         "score", help="score a recorded forecast, or show how your forecasts held up"
