@@ -1,4 +1,5 @@
 import contextlib
+import copy
 import io
 import json
 import re
@@ -364,6 +365,103 @@ class ProjectPlans(unittest.TestCase):
         self.assertIn("docs/backtest.md#whole-sessions-projects-held-out-oracle-structure", bullet)
         self.assertIn("This is the forward test of plan totals.", self.readme)
         self.assertNotIn("This is the only direct test of plan totals.", self.readme)
+
+
+LOCKED_CLAIMS = (
+    "locked_sessions",
+    "locked_plan_p80",
+    "locked_plan_p90",
+    "locked_task_p80",
+    "locked_weekly_p80",
+)
+
+
+class LockedHoldout(unittest.TestCase):
+    """The forward test reaches the README only through five claims read from the locked holdout."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = schema.read_dataset([paths.seed_dir()])
+        cls.report = json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
+        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+
+    def known(self, locked, locked_weeks=()):
+        found = copy.deepcopy(self.report)
+        found["locked"] = locked
+        by_week = [w for w in found["splits"]["time"]["by_week"] if w["period"] != "locked"]
+        found["splits"]["time"]["by_week"] = by_week + list(locked_weeks)
+        return claims.values(self.rows, found)
+
+    def test_values_follow_the_report(self):
+        # Not today's values, so a claim that stopped reading the report would fail here.
+        winner = self.report["selection"]["winner"]
+        locked = {
+            "status": "ok",
+            "qualifying_sessions": 23,
+            "plans": {"agentpace": {"coverage80": 78.26, "coverage90": 91.3}},
+            "tracks": {"pre-run": {winner: {"session": {"coverage80": 76.54}}}},
+            "intervals": {"coverage80": [70.12, 83.98]},
+        }
+        weeks = [
+            {"week": "2027-W01", "period": "locked", "coverage80_session": 64.4},
+            {"week": "2027-W02", "period": "locked", "coverage80_session": 93.6},
+        ]
+        known = self.known(locked, weeks)
+        self.assertEqual(
+            [known[name] for name in LOCKED_CLAIMS],
+            ["23", "78%", "91%", "76.5% (CI 70.1% to 84.0%)", "64% to 94%"],
+        )
+        # The selection weeks still set the headline spread.
+        self.assertEqual(known["weekly_p80"], claims.values(self.rows, self.report)["weekly_p80"])
+
+    def test_values_match_the_published_report(self):
+        locked = self.report["locked"]
+        self.assertEqual(locked["status"], "ok")
+        winner = self.report["selection"]["winner"]
+        ours = locked["tracks"]["pre-run"][winner]["session"]
+        weeks = [
+            w["coverage80_session"]
+            for w in self.report["splits"]["time"]["by_week"]
+            if w["period"] == "locked"
+        ]
+        known = claims.values(self.rows, self.report)
+        self.assertEqual(known["locked_sessions"], str(locked["qualifying_sessions"]))
+        self.assertEqual(
+            known["locked_plan_p80"], f"{locked['plans']['agentpace']['coverage80']:.0f}%"
+        )
+        self.assertEqual(
+            known["locked_plan_p90"], f"{locked['plans']['agentpace']['coverage90']:.0f}%"
+        )
+        low, high = locked["intervals"]["coverage80"]
+        self.assertEqual(
+            known["locked_task_p80"],
+            f"{ours['coverage80']:.1f}% (CI {low:.1f}% to {high:.1f}%)",
+        )
+        self.assertEqual(known["locked_weekly_p80"], f"{min(weeks):.0f}% to {max(weeks):.0f}%")
+
+    def test_not_available_unless_it_ran(self):
+        locked = {
+            "status": "not enough data (12 of 20 sessions with 3+ runs)",
+            "folds": ["2027-W01"],
+            "min_sessions": 20,
+            "qualifying_sessions": 12,
+        }
+        weeks = [{"week": "2027-W01", "period": "locked", "coverage80_session": 50.0}]
+        known = self.known(locked, weeks)
+        self.assertEqual(known["locked_status"], locked["status"])
+        for name in LOCKED_CLAIMS:
+            with self.subTest(name=name):
+                self.assertEqual(known[name], "not available")
+
+    def test_the_readme_carries_the_five_markers_after_the_status(self):
+        paragraph = next(
+            line for line in self.readme.splitlines() if "<!-- claim:locked_status -->" in line
+        )
+        after = paragraph[paragraph.index("<!-- claim:locked_status -->") :]
+        for name in LOCKED_CLAIMS:
+            self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
+            self.assertIn(f"<!-- claim:{name} -->", after)
+        self.assertIn("This is the forward test. Every interval below", after)
 
 
 if __name__ == "__main__":
