@@ -91,6 +91,8 @@ Ask an assistant how long a feature will take and it answers in human-team time,
 
 These are <!-- claim:completed -->5,028<!-- /claim --> completed agent runs: Claude Code subagent runs and Codex turns. Half finished within <!-- claim:overall_p50 -->2 min<!-- /claim -->, and one in ten took more than <!-- claim:overall_p90 -->22 min<!-- /claim -->. All of them come from one person so far, so read [Limitations](#limitations) before trusting any of this, and consider [contributing your runs](#contribute-your-runs): [issue #2](https://github.com/mohamedzhioua/agentpace/issues/2) is the standing call.
 
+Whether the range helps anyone else plan is an open question. The [pilot](https://github.com/mohamedzhioua/agentpace/blob/main/docs/pilot.md) tests it on your own work: forecast, do the work, check the actual, twice. agentpace sends nothing. Sign up on [issue #68](https://github.com/mohamedzhioua/agentpace/issues/68).
+
 ## Does it fit your setup?
 
 | You want to | Works with today |

@@ -94,21 +94,32 @@ class PilotKit(unittest.TestCase):
         self.assertIn("--actual", text)
 
     def test_it_carries_no_banned_wording(self):
-        text = self.PAGE.read_text(encoding="utf-8").lower()
         ruled = ("agent time", "active time", "not included", "left out", "excluded")
-        for phrase in (*BANNED_PHRASES, *ruled):
-            with self.subTest(phrase=phrase):
-                self.assertNotIn(phrase.lower(), text)
+        for path in (self.PAGE, self.FORM):
+            text = path.read_text(encoding="utf-8").lower()
+            for phrase in (*BANNED_PHRASES, *ruled):
+                with self.subTest(path=path.name, phrase=phrase):
+                    self.assertNotIn(phrase.lower(), text)
 
     def test_the_form_names_its_fields_and_warns(self):
         text = self.FORM.read_text(encoding="utf-8")
         self.assertIn('title: "Pilot report: "', text)
-        for field in ("harness", "setup", "cycle1", "cycle2", "decision", "friction", "stopped"):
+        fields = ("version", "harness", "setup", "cycle1", "cycle2", "human", "decision")
+        for field in (*fields, "friction", "stopped", "stopped_why"):
             with self.subTest(field=field):
                 self.assertRegex(text, rf"(?m)^    id: {field}$")
-        for never in ("prompts", "code", "file paths", "~/.agentpace/secret", "forecasts.jsonl"):
-            with self.subTest(never=never):
-                self.assertIn(never, text)
+        # Unquoted, YAML would read the option as false.
+        self.assertRegex(text, r'(?m)^        - "no"$')
+        self.assertIn("Issues are public.", text)
+
+    def test_both_never_lists_name_the_same_things(self):
+        never = ("prompts", "code", "task ids", "file paths")
+        files = ("~/.agentpace/secret", "forecasts.jsonl")
+        for path in (self.PAGE, self.FORM):
+            text = path.read_text(encoding="utf-8")
+            for item in (*never, *files):
+                with self.subTest(path=path.name, item=item):
+                    self.assertIn(item, text)
 
 
 if __name__ == "__main__":

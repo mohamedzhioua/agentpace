@@ -1,28 +1,29 @@
 # The pilot
 
-agentpace gives a P50/P80/P90 range for a plan of coding-agent work. Every run behind that range comes from one person so far. This pilot asks whether the range helps anyone else plan their own work.
+agentpace gives a P50/P80/P90 range for a plan of coding-agent work. Every published run behind it comes from one person so far. This pilot asks whether the range helps anyone else plan their own work.
 
 Sign up on [issue #68](https://github.com/mohamedzhioua/agentpace/issues/68).
 
 ## What it is
 
 - **Two cycles, in two different weeks, by 2027-01-02.** A cycle is a forecast, the work, then the actual. Then you send one short report.
-- **Nothing leaves your machine.** Forecasts, scores and rows stay in `~/.agentpace`. You report only the numbers the CLI printed.
+- **agentpace sends nothing; the report is a public issue you write.** Forecasts, scores and rows stay in `~/.agentpace`. You report only the numbers the CLI printed.
 - **Contributing runs is a separate step, and optional.** It goes through `/pace-share`, which previews every row first and writes a file only after you say yes ([the skill](../skills/pace-share/SKILL.md), and [Contribute your runs](../CONTRIBUTING.md#contribute-your-runs)). The pilot does not need it.
 - **"It did not help" is a result.** So is stopping after one cycle, or before any. Report it and say why.
 
 ## Setup
 
-Three commands at most.
+Three commands for one harness.
 
 ```bash
 uv tool install agentpace
 agentpace ingest
+# Codex: agentpace ingest --source codex
 npx skills add mohamedzhioua/agentpace
 ```
 
 1. Install the CLI. `pipx install agentpace` works too. An older install upgrades with `uv tool upgrade agentpace`.
-2. Ingest your history. `agentpace ingest` reads Claude Code subagent runs. For Codex, run `agentpace ingest --source codex`; if you use both, run both. It reads timestamps, model ids and counts, never content.
+2. Ingest your history. `agentpace ingest` reads Claude Code subagent runs. For Codex, run `agentpace ingest --source codex`; if you use both, run both. It copies out timestamps, model ids and counts, never content.
 3. Optional: the skills, so your agent can run the CLI for you. In Claude Code you can install the plugin instead, `/plugin install agentpace --marketplace mohamedzhioua/agentpace`. Install one route, not both. See [In your agent](../README.md#in-your-agent).
 
 To log each Claude Code subagent run as it finishes, you can add the opt-in hook from [`/pace-log`](../skills/pace-log/SKILL.md). Without it, run `agentpace ingest` after the work.
@@ -37,7 +38,7 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
    ```
 
    It prints the range, then `recorded forecast <id> in <path>` on stderr. Note the id. If someone already gave a timeline for this work, pass it on as given: `agentpace estimate plan.json --record --quoted "2 weeks"`. It is shown beside the range as quoted and kept with the forecast.
-3. **Do the work** as you normally would, with Claude Code, Codex or both.
+3. **Do the work** as you normally would, with Claude Code, Codex or both, in a session started after you recorded the forecast. Note the first agent's start, the last one's finish and any pause over 15 minutes, in case it cannot be scored.
 4. **Put the session in the store.** Run `agentpace ingest` (`--source codex` for Codex), unless the hook already did.
 5. **Find the session.** `agentpace runs` lists your latest runs with their references. Any run reference from the session you worked in will do.
 6. **Score the forecast.**
@@ -46,13 +47,13 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
    agentpace score <id> --session <ref>
    ```
 
-   The actual is the span of that session's completed runs on the session clock. It is refused when the session has fewer than 2 completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
+   The actual is the span of that session's completed runs on the session clock. It fits only when that one session held all of this plan's work and nothing else. It is refused when the session has fewer than 2 completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
 
    ```bash
    agentpace score <id> --actual "95 min"
    ```
 
-   Use `--actual` for a session with one run, a single Codex turn, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
+   Use `--actual` for a session with one run, a single Codex turn, work spread over several sessions, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
 
 ### What to time when attesting with `--actual`
 
@@ -64,7 +65,7 @@ It is not calendar time. Review, testing and decisions after the agents finish a
 
 Do the same with another plan in a different ISO week. `date +%G-W%V` prints the current one on macOS and Linux.
 
-Then run `agentpace score` with no id. It shows how your scored forecasts held up, and says when there are too few to rate.
+Then run `agentpace score` with no id. It shows how your scored forecasts held up, and says when there are too few to rate. After two cycles it says five are needed to rate them; that is expected.
 
 ## Report
 
@@ -78,7 +79,7 @@ For each cycle it asks:
 
 It also asks for your setup time, the planning decision the range changed (scope, how many agents, when to start), or "none" and why, what got in the way, and whether you stopped.
 
-**Paste only the numbers the CLI printed.** Never paste prompts, code, file paths, your `~/.agentpace/secret` file, or the forecast ledger `~/.agentpace/forecasts.jsonl`. The ledger holds your plans; it stays on your machine.
+**Paste only the numbers the CLI printed.** Never paste prompts, code, task ids, file paths, your `~/.agentpace/secret` file, or the forecast ledger `~/.agentpace/forecasts.jsonl`. The ledger holds your plans; it stays on your machine.
 
 ## Words
 

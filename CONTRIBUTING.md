@@ -29,7 +29,7 @@ Rows from an experimental adapter (Gemini CLI, OpenCode, Cline) fail "Validate d
 
 ## Try the pilot
 
-The pilot tests the forecasts on your own work: two forecast, work and actual cycles in different weeks, then a short report. Nothing leaves your machine, and it needs no data pull request. [docs/pilot.md](docs/pilot.md) gives the steps.
+The pilot tests the forecasts on your own work: two forecast, work and actual cycles in different weeks, then a short report. agentpace sends nothing; the report is a public issue you write. It needs no data pull request. [docs/pilot.md](docs/pilot.md) gives the steps.
 
 ## Label your runs
 
