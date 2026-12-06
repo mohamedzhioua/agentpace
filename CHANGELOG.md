@@ -4,6 +4,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.14.1 - 2026-12-06
+
+### Added
+
+- README: the Limitations bullet on failed runs gains a generated table (claim `incomplete_breakdown`) that splits each harness's not-completed runs four ways: failed or unknown outcome, each with no tool call or with tool activity. Each group shows its runs and its shortest, median and longest duration; an empty group shows 0 runs and `-`. It says how runs ended, never why. The groups add up to `not_completed_by_harness`; tests check that, and `claims --check` covers the table.
+  - Today: claude-code: failed 0 zero-tool, 5 with tools (3 min, 23 min, 38 min); unknown 1 zero-tool (3 s), 20 with tools (4 s, 15 min, 77 min). codex: failed 10 zero-tool (3 s, 4 s, 6 s), 27 with tools (43 s, 9 min, 2.0 h); unknown 0 zero-tool, 2 with tools (4 min, 4 min, 5 min).
+  - No forecast, estimate output, `--json` key, row or backtest number changes.
+
 ## 0.14.0 - 2026-12-06
 
 ### Changed
