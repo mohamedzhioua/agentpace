@@ -54,7 +54,7 @@ class Ledger(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "forecasts.jsonl"
 
-    def record(self, quoted=None):
+    def record(self, quoted=None, **named):
         result = {
             "method": "shrunk",
             "seed": 1,
@@ -73,6 +73,7 @@ class Ledger(unittest.TestCase):
             plan_document=PLAN,
             result=result,
             quoted=quoted,
+            **named,
         )
 
     def test_a_record_round_trips(self):
@@ -99,6 +100,59 @@ class Ledger(unittest.TestCase):
 
     def test_a_missing_file_is_an_empty_ledger(self):
         self.assertEqual(forecasts.read(self.path).forecasts, {})
+
+    def test_a_record_without_a_name_keeps_its_fields_and_id(self):
+        # The ids main computed for these inputs at 0.14.2, before plan names existed.
+        self.assertEqual(self.record()["id"], "faf82824")
+        self.assertEqual(self.record("3 weeks")["id"], "d88f1b99")
+        for record in (self.record(), self.record("3 weeks")):
+            self.assertNotIn("plan_name", record)
+            self.assertNotIn("revises", record)
+
+    def test_a_name_and_a_parent_are_kept_and_change_the_id(self):
+        named = self.record(plan_name="auth API", revises="faf82824")
+        self.assertEqual((named["plan_name"], named["revises"]), ("auth API", "faf82824"))
+        self.assertNotEqual(named["id"], self.record()["id"])
+        forecasts.append(self.path, named)
+        self.assertEqual(forecasts.read(self.path).forecasts, {named["id"]: named})
+
+    def test_an_old_ledger_reads_exactly_as_before(self):
+        old = self.record()
+        score = forecasts.score_record(
+            old, actual_s=60, source="actual", verified=False, scored_at="2026-11-08T10:00:00Z"
+        )
+        forecasts.append(self.path, old)
+        forecasts.append(self.path, score)
+        forecasts.append(self.path, self.record("3 weeks"))
+        before = self.path.read_bytes()
+        ledger = forecasts.read(self.path)
+        parsed = [json.loads(line) for line in before.decode("utf-8").splitlines()]
+        self.assertEqual(list(ledger.forecasts.values()), [parsed[0], parsed[2]])
+        self.assertEqual(ledger.scores, [parsed[1]])
+        self.assertEqual(ledger.skipped, 0)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_the_new_fields_must_be_strings_when_present(self):
+        base = self.record()
+        self.assertTrue(forecasts._valid(base))
+        self.assertTrue(forecasts._valid({**base, "plan_name": "auth API", "revises": "faf82824"}))
+        for key in ("plan_name", "revises"):
+            for bad in (None, 3, ["x"], {"a": 1}):
+                with self.subTest(key=key, value=bad):
+                    self.assertFalse(forecasts._valid({**base, key: bad}))
+
+    def test_unscored_lists_forecasts_without_a_score_in_ledger_order(self):
+        first, second = self.record(), self.record(plan_name="auth API")
+        for record in (first, second):
+            forecasts.append(self.path, record)
+        self.assertEqual(forecasts.unscored(forecasts.read(self.path)), [first, second])
+        forecasts.append(
+            self.path,
+            forecasts.score_record(
+                first, actual_s=60, source="actual", verified=False, scored_at=first["issued_at"]
+            ),
+        )
+        self.assertEqual(forecasts.unscored(forecasts.read(self.path)), [second])
 
     def test_the_ledger_uses_no_randomness(self):
         tree = ast.parse((REPO / "src" / "agentpace" / "forecasts.py").read_text(encoding="utf-8"))
@@ -228,6 +282,111 @@ class RecordCommand(unittest.TestCase):
         _, after, _ = self.run_cli("share", "--out-dir", out_dir, "--dry-run")
         self.assertEqual(before, after)
 
+    def test_share_never_carries_a_plan_name(self):
+        write_store(paths.local_runs(), [row(), row(offset_s=5)])
+        out_dir = str(self.root / "runs")
+        _, before, _ = self.run_cli("share", "--out-dir", out_dir, "--dry-run")
+        self.estimate("--record", "--plan-name", "secret plan")
+        self.assertIn("secret plan", paths.forecasts_file().read_text(encoding="utf-8"))
+        _, after, _ = self.run_cli("share", "--out-dir", out_dir, "--dry-run")
+        self.assertEqual(before, after)
+        self.assertNotIn("secret plan", after)
+
+    def ledger(self):
+        return forecasts.read(paths.forecasts_file()).forecasts
+
+    def test_a_plan_name_is_recorded_in_either_argument_order(self):
+        orders = (
+            ("--plan-name", "auth API", str(self.plan), "--record"),
+            (str(self.plan), "--record", "--plan-name", "auth API"),
+        )
+        for order in orders:
+            with self.subTest(order=order):
+                code, out, err = self.run_cli(
+                    "estimate", *order, "--data", str(self.data), "--draws", "300"
+                )
+                self.assertEqual(code, 0, err)
+                self.assertTrue(out.startswith("Plan total on the session clock: P50 "))
+        # Read line by line: two runs in the same second share an id.
+        lines = paths.forecasts_file().read_text(encoding="utf-8").splitlines()
+        self.assertEqual([json.loads(line)["plan_name"] for line in lines], ["auth API"] * 2)
+
+    def test_a_record_without_the_flags_has_no_new_fields(self):
+        self.estimate("--record")
+        (record,) = self.ledger().values()
+        self.assertNotIn("plan_name", record)
+        self.assertNotIn("revises", record)
+
+    def test_a_name_is_stripped_and_kept_to_one_line_of_80_characters(self):
+        code, _, err = self.estimate("--record", "--plan-name", "  " + "x" * 80 + "  ")
+        self.assertEqual(code, 0, err)
+        (record,) = self.ledger().values()
+        self.assertEqual(record["plan_name"], "x" * 80)
+        before = paths.forecasts_file().read_bytes()
+        for bad in ("x" * 81, "one\ntwo", "   ", ""):
+            with self.subTest(name=bad):
+                code, out, err = self.estimate("--record", "--plan-name", bad)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertEqual(
+                    err,
+                    "agentpace: --plan-name needs one line of at most 80 characters, "
+                    'such as "auth API"\n',
+                )
+                self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_the_new_flags_need_record(self):
+        for extra in (("--plan-name", "auth API"), ("--revises", "faf82824")):
+            with self.subTest(flag=extra[0]):
+                code, out, err = self.estimate(*extra)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertEqual(err, "agentpace: --plan-name and --revises need --record\n")
+                self.assertFalse(paths.forecasts_file().exists())
+
+    def test_a_missing_parent_is_refused_and_never_guessed(self):
+        self.estimate("--record")
+        (original,) = self.ledger()
+        before = paths.forecasts_file().read_bytes()
+        for parent in ("deadbeef", original[:4], original.upper(), f" {original}"):
+            with self.subTest(parent=parent):
+                code, out, err = self.estimate("--record", "--revises", parent)
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertIn("--revises needs the id of a recorded forecast", err)
+                self.assertEqual(paths.forecasts_file().read_bytes(), before)
+
+    def test_a_parent_is_refused_on_an_empty_ledger(self):
+        code, out, _ = self.estimate("--record", "--revises", "deadbeef")
+        self.assertEqual((code, out), (2, ""))
+        self.assertFalse(paths.forecasts_file().exists())
+
+    def test_a_revision_is_a_new_forecast_and_keeps_the_original(self):
+        self.estimate("--record", "--plan-name", "auth API")
+        (original,) = self.ledger()
+        before = paths.forecasts_file().read_bytes()
+        code, _, err = self.estimate(
+            "--record", "--plan-name", "auth API v2", "--revises", original
+        )
+        self.assertEqual(code, 0, err)
+        after = paths.forecasts_file().read_bytes()
+        self.assertTrue(after.startswith(before))
+        self.assertEqual(len(after.splitlines()), 2)
+        ledger = self.ledger()
+        revision = next(record for key, record in ledger.items() if key != original)
+        self.assertEqual(revision["revises"], original)
+        self.assertEqual(revision["plan_name"], "auth API v2")
+        self.assertNotIn("revises", ledger[original])
+        self.assertEqual(ledger[original]["plan_name"], "auth API")
+
+    def test_the_new_flags_leave_the_output_unchanged(self):
+        _, plain, _ = self.estimate("--json")
+        _, named, _ = self.estimate("--json", "--record", "--plan-name", "auth API")
+        self.assertEqual(named, plain)
+        _, text, _ = self.estimate()
+        _, named_text, _ = self.estimate("--record", "--plan-name", "auth API")
+        self.assertEqual(named_text, text)
+
 
 ISSUED = "2026-11-02T09:00:00Z"  # Monday of 2026-W45
 ISSUED_EPOCH = forecasts.parse_issued(ISSUED)
@@ -241,7 +400,7 @@ class ScoreCommand(RecordCommand):
         self.secret = pseudonym.load_secret(paths.home())
         self.batch = pseudonym.batch(self.secret, "session-1")
 
-    def forecast(self, quoted=None, p50=600.0, p80=1200.0, p90=1800.0, issued_at=ISSUED):
+    def forecast(self, quoted=None, p50=600.0, p80=1200.0, p90=1800.0, issued_at=ISSUED, **named):
         result = {
             "method": "shrunk",
             "seed": 1,
@@ -260,6 +419,7 @@ class ScoreCommand(RecordCommand):
             plan_document=PLAN,
             result=result,
             quoted=quoted,
+            **named,
         )
         forecasts.append(paths.forecasts_file(), record)
         return record["id"]
@@ -367,6 +527,42 @@ class ScoreCommand(RecordCommand):
         latest = forecasts.latest_scores(self.scores())
         self.assertEqual(latest[key]["actual_s"], 300)
         self.assertEqual(forecasts.summarize(forecasts.read(paths.forecasts_file())).scored, 1)
+
+    def test_the_summary_lists_unscored_forecasts_above_its_closing_line(self):
+        plain = self.forecast()
+        named = self.forecast(p80=1500.0, plan_name="auth API")
+        revision = self.forecast(
+            p80=7200.0, issued_at="2026-11-03T09:00:00Z", plan_name="auth API", revises=named
+        )
+        code, out, _ = self.run_cli("score")
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        listing = [
+            "Not yet scored: 3 forecasts.",
+            f"  {plain}, issued 2026-11-02, P80 20 min",
+            f'  {named}, issued 2026-11-02, P80 25 min, plan "auth API"',
+            f'  {revision}, issued 2026-11-03, P80 2.0 h, plan "auth API", revises {named}',
+        ]
+        self.assertEqual(lines[-5:-1], listing)
+        self.assertTrue(lines[-1].startswith("Actuals are session spans on their own clock"))
+        self.run_cli("score", named, "--actual", "10 min")
+        _, out, _ = self.run_cli("score")
+        self.assertNotIn(f"  {named},", out)
+        self.assertIn("Not yet scored: 2 forecasts.", out)
+        self.assertIn(f"revises {named}", out)
+
+    def test_the_summary_says_when_nothing_waits(self):
+        _, empty, _ = self.run_cli("score")
+        self.assertEqual(empty.splitlines()[-2], "Not yet scored: none.")
+        self.run_cli("score", self.forecast(), "--actual", "10 min")
+        _, out, _ = self.run_cli("score")
+        self.assertEqual(out.splitlines()[-2], "Not yet scored: none.")
+
+    def test_a_plan_name_prints_ascii_safe(self):
+        self.forecast(plan_name="café → API")
+        _, out, _ = self.run_cli("score")
+        self.assertIn('plan "caf\\u00e9 \\u2192 API"', out)
+        self.assertTrue(out.isascii())
 
     def test_an_unknown_id_is_a_clean_error(self):
         code, _, err = self.run_cli("score", "deadbeef", "--actual", "1h")

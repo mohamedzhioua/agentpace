@@ -331,8 +331,32 @@ def _stated_figure(text: str) -> str:
     return stated
 
 
+def _plan_name(text: str) -> str:
+    """A name the user gives a plan: free text, one line, kept local. Never taken from a file."""
+    name = text.strip()
+    if not name or len(name.splitlines()) > 1 or len(name) > 80:
+        raise ValueError('--plan-name needs one line of at most 80 characters, such as "auth API"')
+    return name
+
+
+def _revised_forecast(ref: str) -> str:
+    """The id of the recorded forecast a new one revises. Only an exact id is taken, as in
+    `score`, so a missing parent is refused and never guessed."""
+    if ref not in forecasts.read(paths.forecasts_file()).forecasts:
+        raise ValueError(
+            "--revises needs the id of a recorded forecast, and none has that id; "
+            "see ~/.agentpace/forecasts.jsonl"
+        )
+    return ref
+
+
 def cmd_estimate(args: argparse.Namespace) -> int:
     capacity = None if args.review_capacity is None else _stated_figure(args.review_capacity)
+    # Checked before anything is printed, so a refusal leaves stdout and the ledger untouched.
+    if not args.record and (args.plan_name is not None or args.revises is not None):
+        raise ValueError("--plan-name and --revises need --record")
+    plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
+    revises = None if args.revises is None else _revised_forecast(args.revises)
     text = _plan_text(args)
     try:
         document = json.loads(text)
@@ -364,6 +388,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             plan_document=document,
             result=render.plan_dict(plan),
             quoted=args.quoted,
+            plan_name=plan_name,
+            revises=revises,
         )
         forecasts.append(paths.forecasts_file(), record)
         note = f"recorded forecast {record['id']} in {paths.forecasts_file()}"
@@ -454,7 +480,7 @@ def cmd_score(args: argparse.Namespace) -> int:
         return _score_one(args, ledger)
     if args.session or args.actual:
         raise ValueError("give the forecast id to score")
-    print(render.ledger_summary_text(forecasts.summarize(ledger)))
+    print(render.ledger_summary_text(forecasts.summarize(ledger), forecasts.unscored(ledger)))
     return 0
 
 
@@ -747,6 +773,18 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TEXT",
         help='your own review capacity, such as "4 PRs a day": shown on its own line as stated by '
         "you, never applied to the range, and stored with the forecast when --record is given",
+    )
+    estimate_cmd.add_argument(
+        "--plan-name",
+        metavar="NAME",
+        help='a name for this plan, such as "auth API": one line of at most 80 characters, kept '
+        "only in your local ledger and listed by `score`; needs --record",
+    )
+    estimate_cmd.add_argument(
+        "--revises",
+        metavar="ID",
+        help="the id of a recorded forecast this one revises; the original is kept as it was; "
+        "needs --record",
     )
     estimate_cmd.set_defaults(handler=cmd_estimate)
 
