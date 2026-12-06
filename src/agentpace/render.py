@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+from collections.abc import Sequence
 from typing import Any
 
 from agentpace import forecasts
@@ -175,6 +176,19 @@ SAME_SESSIONS = (
     "Both caps use the same recorded sessions, so the totals match; the data cannot tell these "
     "caps apart."
 )
+SAME_SESSIONS_LIMITED = (
+    "Both caps use the same recorded sessions; a session whose parallelism was above a cap counts "
+    "at that cap, and the gap between the totals rests on that limit alone."
+)
+TASKS_DIFFER = (
+    "The two plans differ in their tasks as well as in agent_cap, so the gap between the totals "
+    "does not show what the caps alone change; to see that, compare the same tasks at both caps."
+)
+LARGER_CAP_LONGER = (
+    "The larger cap has the longer total at {rows}. Only the median parallelism of the recorded "
+    "sessions is kept from falling as the cap rises, so this can happen; it does not show that "
+    "more agents slow the same work."
+)
 
 
 def _difference(seconds: float) -> str:
@@ -183,6 +197,21 @@ def _difference(seconds: float) -> str:
     if text == "0 s":
         return text
     return f"{'+' if seconds > 0 else '-'}{text}"
+
+
+def larger_cap_note(a: PlanRange, b: PlanRange) -> str | None:
+    """Names the rows where the plan with the larger cap has the longer total, as the table shows
+    them. None when no row does."""
+    low, high = (a, b) if a.agent_cap < b.agent_cap else (b, a)
+    rows = [
+        name.upper()
+        for name in ("p50", "p80", "p90")
+        if _difference(getattr(high, name) - getattr(low, name)).startswith("+")
+    ]
+    if not rows:
+        return None
+    listed = rows[0] if len(rows) == 1 else f"{', '.join(rows[:-1])} and {rows[-1]}"
+    return LARGER_CAP_LONGER.format(rows=listed)
 
 
 def parallelism_line(plan: PlanRange) -> str:
@@ -195,10 +224,9 @@ def parallelism_line(plan: PlanRange) -> str:
     )
 
 
-def compare_table(a: PlanRange, b: PlanRange, same_group: bool | None) -> str:
+def compare_table(a: PlanRange, b: PlanRange, notes: Sequence[str]) -> str:
     """The two plan totals side by side with plain differences, B minus A, and what the gap rests
-    on. `same_group` is whether both caps took their parallelism from one recorded group of
-    sessions; None when no group sentence applies."""
+    on: `notes`, the sentences the caller chose, then the scenario note."""
     lines = [
         "Plan totals on the session clock, side by side:",
         f"{'':<9}  {'A':>9}  {'B':>9}  {'B minus A':>10}",
@@ -214,29 +242,21 @@ def compare_table(a: PlanRange, b: PlanRange, same_group: bool | None) -> str:
         parallelism_line(a),
         parallelism_line(b),
     ]
-    if same_group is not None:
-        lines.append(SAME_SESSIONS if same_group else DIFFERENT_SESSIONS)
-    lines.append(SCENARIO_NOTE)
+    lines += [*notes, SCENARIO_NOTE]
     return "\n".join(lines)
 
 
-def compare_text(
-    a: PlanRange,
-    b: PlanRange,
-    labels: tuple[str, str],
-    idle_cap: str | None,
-    same_group: bool | None,
-) -> str:
-    """Each side as `estimate` prints it, under its label, then the comparison table."""
+def compare_text(a: PlanRange, b: PlanRange, idle_cap: str | None, notes: Sequence[str]) -> str:
+    """Each side as `estimate` prints it, named by position, then the comparison table."""
     return "\n".join(
         [
-            f"Plan A: {labels[0]}",
+            "Plan A, the first file:",
             plan_text(a, None, idle_cap),
             "",
-            f"Plan B: {labels[1]}",
+            "Plan B, the second file:",
             plan_text(b, None, idle_cap),
             "",
-            compare_table(a, b, same_group),
+            compare_table(a, b, notes),
         ]
     )
 

@@ -410,18 +410,51 @@ def cmd_estimate(args: argparse.Namespace) -> int:
 
 
 def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int]:
-    """One plan file for `compare`, refused as `estimate` refuses it, with the side named."""
+    """One plan file for `compare`, refused as `estimate` refuses it, with the side named. The
+    empty list and the task graph are checked here too: `estimate.estimate` refuses them later,
+    without the side."""
     plan = Path(name)
     if not plan.is_file():
         raise ValueError(f"plan {side}: no plan file at that path")
     try:
-        document = json.loads(plan.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        raise ValueError(f"plan {side}: the plan is not valid JSON") from None
-    try:
-        return estimate.tasks_from_json(document, use_risk)
+        try:
+            document = json.loads(plan.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            raise ValueError("the plan is not valid JSON") from None
+        tasks, cap = estimate.tasks_from_json(document, use_risk)
+        if not tasks:
+            raise ValueError("a plan needs at least one task")
+        estimate.topological_order(tasks)
     except ValueError as error:
         raise ValueError(f"plan {side}: {error}") from None
+    return tasks, cap
+
+
+def _same_tasks(a: Sequence[estimate.Task], b: Sequence[estimate.Task]) -> bool:
+    """Whether two plans hold the same tasks, in any order."""
+    return sorted(a, key=lambda task: task.id) == sorted(b, key=lambda task: task.id)
+
+
+def _gap_notes(
+    model: estimate.Model,
+    tasks: tuple[Sequence[estimate.Task], Sequence[estimate.Task]],
+    plans: tuple[estimate.PlanRange, estimate.PlanRange],
+) -> list[str]:
+    """What a gap between two caps rests on, each sentence printed only where it holds. None for
+    equal caps or with no parallelism learned: the data then holds no cap difference to describe."""
+    cap_a, cap_b = plans[0].agent_cap, plans[1].agent_cap
+    bucket_a, bucket_b = model.throughput(cap_a), model.throughput(cap_b)
+    if cap_a == cap_b or bucket_a is None or bucket_b is None:
+        return []
+    if not _same_tasks(*tasks):
+        return [render.TASKS_DIFFER]
+    if (bucket_a.low, bucket_a.high) != (bucket_b.low, bucket_b.high):
+        longer = render.larger_cap_note(*plans)
+        return [render.DIFFERENT_SESSIONS, *([longer] if longer else [])]
+    # One group: the rates differ only where a recorded session ran above the lower cap.
+    if bucket_a.values[-1] > min(cap_a, cap_b):
+        return [render.SAME_SESSIONS_LIMITED]
+    return [render.SAME_SESSIONS]
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
@@ -442,21 +475,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
     if args.json:
         print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None))
         return 0
-    # The group is the throughput bucket each cap reads, not the cap itself. Equal caps, or no
-    # bucket at all, compare no parallelism, so neither group sentence is printed.
-    bucket_a, bucket_b = model.throughput(cap_a), model.throughput(cap_b)
-    same_group = None
-    if cap_a != cap_b and bucket_a is not None and bucket_b is not None:
-        same_group = (bucket_a.low, bucket_a.high) == (bucket_b.low, bucket_b.high)
-    print(
-        render.compare_text(
-            plan_a,
-            plan_b,
-            (args.plan_a, args.plan_b),
-            caps.line() if caps.shown else None,
-            same_group,
-        )
-    )
+    notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
+    print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes))
     return 0
 
 
