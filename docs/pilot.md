@@ -42,7 +42,7 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
    If the plan changes before the work starts, record the new plan as a revision: `agentpace estimate plan.json --record --plan-name "billing API" --revises <id>`, with the id of the forecast it revises. It is a new forecast with its own id, and the original stays in the ledger as it was. Score the one whose plan matches the work you did.
 3. **Do the work** as you normally would, with Claude Code, Codex or both, in a session started after you recorded the forecast. Note the first agent's start, the last one's finish and any pause over 15 minutes, in case it cannot be scored.
 4. **Put the session in the store.** Run `agentpace ingest` (`--source codex` for Codex), unless the hook already did.
-5. **Find the forecast and the session.** `agentpace score` with no id lists the forecasts not yet scored, with their id, issue date, P80 and plan name. `agentpace runs` lists your latest runs with their references. Any run reference from the session you worked in will do.
+5. **Find the forecast and the session.** `agentpace score` with no id lists the forecasts not yet scored, with their id, issue date, P80, plan name and the forecast each revises. A revision and the forecast it revises carry the same name here, so tell them apart by `revises <id>`; the one you do not score stays listed, and that is expected. `agentpace runs` lists your latest runs with their references. Any run reference from the session you worked in will do.
 6. **Score the forecast.**
 
    ```bash
