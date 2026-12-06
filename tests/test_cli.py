@@ -346,8 +346,17 @@ class ClockWording(unittest.TestCase):
                 lines = render.ledger_summary_text(summary, unscored).splitlines()
                 self.assertEqual(lines, plain[:-1] + listing + plain[-1:])
 
+    def test_the_ledger_summary_never_prints_a_pooled_rate(self):
+        summary = forecasts.Summary(5, 1, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 5, 0.6, 2.0)
+        text = render.ledger_summary_text(summary)
+        self.assertNotIn("%", text)
+        self.assertNotIn("pinball", text)
+        self.assertIn("Verified by your sessions: not enough scored forecasts (n = 0,", text)
+
     def test_no_output_carries_a_banned_phrase(self):
-        summary = forecasts.Summary(5, 1, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 0, None, None)
+        rated = forecasts.Rates(5, {"p50": 0.4, "p80": 0.8, "p90": 1.0}, 60.0, 5, 0.6, 2.0)
+        few = forecasts.Rates(1, quotes=1)
+        summary = forecasts.Summary(6, 1, None, None, 6, None, None, rated, few)
         texts = [render.ledger_summary_text(summary)]
         for human in (HumanPart(), MEASURED):
             for quoted in (None, "3 months"):

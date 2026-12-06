@@ -256,7 +256,15 @@ The JSON output does not change with `--record`, `--plan-name`, `--revises` or `
 agentpace score [ID] [--session REF | --actual DURATION]
 ```
 
-Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
+Without an id, prints how your recorded forecasts held up: how many are scored, how often the actual fell within each quantile, and, for quoted timelines, how often the quote was closer than the P50. The latest score of each forecast counts. Forecasts scored from a session (`--session`, verified) and forecasts whose actual you attested (`--actual`) are rated apart, never pooled, and each group shows its rates only once it has 5 scored forecasts; until then it says how many more it needs:
+
+```text
+Your forecasts, n = 7, of which 2 attested by you.
+Verified by your sessions, n = 5: actual within P50 40%, P80 80%, P90 100%. Mean pinball loss: 912 s.
+Attested by you: not enough scored forecasts (n = 2, need 5), so 3 more are needed.
+```
+
+The quoted-timeline comparison is split the same way, by where the actual came from; the quote itself stays unverified. Each group needs 5 scored forecasts with a parseable quote before its comparison is shown, and a group with none prints no line for it: `Quoted timelines against actuals attested by you: not enough to rate (n = 2, need 5), so 3 more are needed.` Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
 
 ```text
 Not yet scored: 2 forecasts.
