@@ -340,26 +340,18 @@ def _pinball(actual: float, predicted: float, q: float) -> float:
 
 
 @dataclass(frozen=True)
-class Summary:
-    scored: int
-    attested: int
-    within: dict[str, float] | None
-    pinball: float | None
-    quotes: int
-    quote_closer: float | None
-    quote_ratio: float | None
+class Rates:
+    """One group's rates. Each stays None until the group has `MIN_RATED` observations."""
+
+    scored: int = 0
+    within: dict[str, float] | None = None
+    pinball: float | None = None
+    quotes: int = 0
+    quote_closer: float | None = None
+    quote_ratio: float | None = None
 
 
-def summarize(ledger: Ledger) -> Summary:
-    # Each forecast is read with the P50, P80 and P90 of its score's basis. A score whose basis
-    # the forecast cannot give is not compared.
-    pairs = [
-        ({**forecast, **quantiles}, score)
-        for key, score in latest_scores(ledger.scores).items()
-        if (forecast := ledger.forecasts.get(key)) is not None
-        and (quantiles := quantiles_for(forecast, score)) is not None
-    ]
-    attested = sum(not score["verified"] for _, score in pairs)
+def _rates(pairs: Sequence[tuple[Record, Record]]) -> Rates:
     within = pinball = None
     if len(pairs) >= MIN_RATED:
         within = {
@@ -375,4 +367,48 @@ def summarize(ledger: Ledger) -> Summary:
     if len(quoted) >= MIN_RATED:
         closer = sum(bool(s["quote_closer"]) for _, s in quoted) / len(quoted)
         ratio = statistics.median(f["quoted_s"] / s["actual_s"] for f, s in quoted)
-    return Summary(len(pairs), attested, within, pinball, len(quoted), closer, ratio)
+    return Rates(len(pairs), within, pinball, len(quoted), closer, ratio)
+
+
+@dataclass(frozen=True)
+class Summary:
+    """The first seven fields pool every scored forecast; the summary text shows rates only per
+    group, `verified_rates` (scored from a session) and `attested_rates` (attested by you)."""
+
+    scored: int
+    attested: int
+    within: dict[str, float] | None
+    pinball: float | None
+    quotes: int
+    quote_closer: float | None
+    quote_ratio: float | None
+    verified_rates: Rates = field(default_factory=Rates)
+    attested_rates: Rates = field(default_factory=Rates)
+
+
+def summarize(ledger: Ledger) -> Summary:
+    """The latest score per forecast wins first; only then are the forecasts split into the
+    verified and the attested, so a replacement score moves a forecast between the groups.
+
+    Each forecast is read with the P50, P80 and P90 of its score's basis. A score whose basis
+    the forecast cannot give is not compared."""
+    pairs = [
+        ({**forecast, **quantiles}, score)
+        for key, score in latest_scores(ledger.scores).items()
+        if (forecast := ledger.forecasts.get(key)) is not None
+        and (quantiles := quantiles_for(forecast, score)) is not None
+    ]
+    verified = [(f, s) for f, s in pairs if s.get("verified") is True]
+    attested = [(f, s) for f, s in pairs if s.get("verified") is not True]
+    pooled = _rates(pairs)
+    return Summary(
+        pooled.scored,
+        len(attested),
+        pooled.within,
+        pooled.pinball,
+        pooled.quotes,
+        pooled.quote_closer,
+        pooled.quote_ratio,
+        verified_rates=_rates(verified),
+        attested_rates=_rates(attested),
+    )

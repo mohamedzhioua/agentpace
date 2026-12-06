@@ -219,22 +219,45 @@ def unscored_lines(records: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
+_GROUPS = (("verified_rates", "Verified by your sessions"), ("attested_rates", "Attested by you"))
+
+
+def _more(have: int, need: int) -> str:
+    left = need - have
+    return f"{left} more {'is' if left == 1 else 'are'} needed"
+
+
 def ledger_summary_text(summary: Any, unscored: list[dict[str, Any]] | None = None) -> str:
-    """With `unscored`, the forecasts waiting for a score are listed above the closing line."""
+    """Rates are shown per group, verified by a session or attested by you, never pooled, and only
+    once a group has 5. With `unscored`, the forecasts waiting for a score are listed above the
+    closing line."""
     lines = [f"Your forecasts, n = {summary.scored}, of which {summary.attested} attested by you."]
-    if summary.within is None:
-        lines.append(f"Not enough scored forecasts (n = {summary.scored}, need 5).")
-    else:
-        within = ", ".join(f"P{key[1:]} {share:.0%}" for key, share in summary.within.items())
-        lines.append(f"Actual within: {within}. Mean pinball loss: {summary.pinball:.0f} s.")
-    if summary.quotes:
-        if summary.quote_closer is None:
-            lines.append(f"Quoted timelines: not enough to rate (n = {summary.quotes}, need 5).")
+    groups = [(getattr(summary, name), label) for name, label in _GROUPS]
+    for rates, label in groups:
+        if rates.within is None:
+            lines.append(
+                f"{label}: not enough scored forecasts (n = {rates.scored}, need 5), so "
+                f"{_more(rates.scored, 5)}."
+            )
+        else:
+            within = ", ".join(f"P{key[1:]} {share:.0%}" for key, share in rates.within.items())
+            lines.append(
+                f"{label}, n = {rates.scored}: actual within {within}. Mean pinball loss: "
+                f"{rates.pinball:.0f} s."
+            )
+    for rates, label in groups:
+        if not rates.quotes:
+            continue
+        if rates.quote_closer is None:
+            lines.append(
+                f"Quoted timelines, {label.lower()}: not enough to rate (n = {rates.quotes}, "
+                f"need 5), so {_more(rates.quotes, 5)}."
+            )
         else:
             lines.append(
-                f"Quoted timelines (n = {summary.quotes}, calendar time as quoted): closer than "
-                f"the P50 in {summary.quote_closer:.0%}, median {summary.quote_ratio:.1f}x the "
-                "actual."
+                f"Quoted timelines, {label.lower()} (n = {rates.quotes}, calendar time as quoted): "
+                f"closer than the P50 in {rates.quote_closer:.0%}, median "
+                f"{rates.quote_ratio:.1f}x the actual."
             )
     if unscored is not None:
         lines.extend(unscored_lines(unscored))
