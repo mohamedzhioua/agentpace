@@ -140,9 +140,41 @@ def values(
             "project_plan_gap": f"{held_low:+.0f} to {held_high:+.0f}",
         }
 
-    def spread(field: str) -> str:
-        values = [week[field] for week in weeks]
+    def spread(field: str, chosen: Sequence[dict[str, Any]] = weeks) -> str:
+        values = [week[field] for week in chosen]
         return f"{min(values):.0f}% to {max(values):.0f}%"
+
+    # The forward test: the shipped method on weeks after selection, in the headline's formats.
+    # Its whole-session figures carry no interval in the report, so they print without one.
+    locked = report["locked"]
+    forward = dict.fromkeys(
+        (
+            "locked_sessions",
+            "locked_plan_p50",
+            "locked_plan_p80",
+            "locked_plan_p90",
+            "locked_plan_width",
+            "locked_task_p80",
+            "locked_weekly_p80",
+        ),
+        "not available",
+    )
+    if locked["status"] == "ok":
+        locked_plan = locked["plans"]["agentpace"]
+        locked_ours = locked["tracks"]["pre-run"][winner]["session"]
+        locked_weeks = [w for w in report["splits"]["time"]["by_week"] if w["period"] == "locked"]
+        forward = {
+            # One whole-session forecast per qualifying session, so this counts the plan figures.
+            "locked_sessions": str(locked["qualifying_sessions"]),
+            "locked_plan_p50": f"{locked_plan['coverage50']:.0f}%",
+            "locked_plan_p80": f"{locked_plan['coverage80']:.0f}%",
+            "locked_plan_p90": f"{locked_plan['coverage90']:.0f}%",
+            "locked_plan_width": f"{locked_plan['width']:.1f}x",
+            "locked_task_p80": ci(
+                locked_ours["coverage80"], locked["intervals"]["coverage80"], 1, "%"
+            ),
+            "locked_weekly_p80": spread("coverage80_session", locked_weeks),
+        }
 
     def gap(name: str) -> str:
         low, high = found["rival_minus_ours"][name]
@@ -197,6 +229,7 @@ def values(
         "latest_week_sessions": str(latest["sessions"]),
         "selection_last_week": report["selection"]["last_week"],
         "locked_status": report["locked"]["status"],
+        **forward,
         "project_p80": project_p80,
         "project_top_harness": project_top_harness,
         "project_top_sessions": project_top_sessions,
