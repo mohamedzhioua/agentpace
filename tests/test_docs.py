@@ -6,6 +6,7 @@ from pathlib import Path
 
 from agentpace import cli
 from agentpace.estimate import PlanRange
+from tests.test_skills import BANNED_PHRASES
 
 REPO = Path(__file__).resolve().parent.parent
 CLI_DOC = REPO / "docs" / "cli.md"
@@ -68,6 +69,46 @@ class VerificationGuide(unittest.TestCase):
         for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", page.read_text(encoding="utf-8")):
             if "://" not in target:
                 self.assertTrue((page.parent / target).exists(), target)
+
+
+class PilotKit(unittest.TestCase):
+    PAGE = REPO / "docs" / "pilot.md"
+    FORM = REPO / ".github" / "ISSUE_TEMPLATE" / "pilot-report.yml"
+
+    def test_contributing_links_the_pilot(self):
+        text = (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertIn("(docs/pilot.md)", text)
+
+    def test_relative_links_resolve(self):
+        text = self.PAGE.read_text(encoding="utf-8")
+        for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", text):
+            if "://" not in target:
+                self.assertTrue((self.PAGE.parent / target).exists(), target)
+
+    def test_it_names_the_attest_rule_and_both_sources(self):
+        text = self.PAGE.read_text(encoding="utf-8")
+        self.assertIn("from the first agent start to the last agent finish", text.lower())
+        self.assertIn("no pause beyond 15 minutes", text)
+        self.assertIn("900 s idle cap", text)
+        self.assertIn("--session", text)
+        self.assertIn("--actual", text)
+
+    def test_it_carries_no_banned_wording(self):
+        text = self.PAGE.read_text(encoding="utf-8").lower()
+        ruled = ("agent time", "active time", "not included", "left out", "excluded")
+        for phrase in (*BANNED_PHRASES, *ruled):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase.lower(), text)
+
+    def test_the_form_names_its_fields_and_warns(self):
+        text = self.FORM.read_text(encoding="utf-8")
+        self.assertIn('title: "Pilot report: "', text)
+        for field in ("harness", "setup", "cycle1", "cycle2", "decision", "friction", "stopped"):
+            with self.subTest(field=field):
+                self.assertRegex(text, rf"(?m)^    id: {field}$")
+        for never in ("prompts", "code", "file paths", "~/.agentpace/secret", "forecasts.jsonl"):
+            with self.subTest(never=never):
+                self.assertIn(never, text)
 
 
 if __name__ == "__main__":
