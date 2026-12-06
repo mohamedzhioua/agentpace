@@ -62,7 +62,7 @@ agentpace estimate <file> --quoted "3 months"
 
 The output then has a `Quoted:` line under the total, marking the quote as calendar time, as quoted and unverified. Relay that line as printed, beside the measured range, and leave the two side by side: the measured range is the plan total on the session clock, and the human part stays on its own line. Never convert the quote, never compare it with the range or give a ratio or difference between them, and never say what the quote counts or call the difference the human part: nothing has checked the quote, and that would derive the human part from the plan total.
 
-If the user wants to see later which number held, offer the same command with `--record` added. Once the work is done, `agentpace score <id> --session <ref>` compares both with what the agents actually took.
+If the user wants to see later which number held, offer the cycle under Record, work, score.
 
 ## Report the result
 
@@ -73,6 +73,15 @@ If the user wants to see later which number held, offer the same command with `-
 - Name the critical path and the effective parallelism.
 - Pass every warning on, as printed. One names a cell with no or few recorded runs and says what the range could not use (the kind, the risk level or the model) and where it leaned instead; one says a written risk or size was not used; one says parallelism was assumed.
 - Do not state a single number, even when pressed. If someone needs one figure to plan around, give the P80 and call it the P80.
+
+## Record, work, score
+
+Offer this when the user wants to see later how the range held up.
+
+1. **Record.** Run the same `agentpace estimate <file>` command with `--record` added. Add `--plan-name "<name>"` only with a short name the user gave or agreed to: one line, at most 80 characters, never a file name. When re-estimating a plan already recorded, add `--revises <id>` with that forecast's id: the revision is a new forecast, and the original stays as it was. Relay the `recorded forecast <id> in <path>` line as printed.
+2. **Work.** The user does the work, in a session started after the forecast. Then `agentpace ingest` (`--source codex` for Codex) puts that session in the store, unless the hook already did.
+3. **Score.** `agentpace score` with no id lists the forecasts not yet scored, with id, issue date, P80 and plan name; `agentpace runs` lists run references. Ask the user which session did this work, and run `agentpace score <id> --session <ref>` on the one they confirm. Never pick a session yourself, not even the latest one. If the user timed the work themselves, run `agentpace score <id> --actual "<their figure>"` instead: that actual is attested by them. Relay the output lines as printed, a `note:` line included. A session of one completed run scores only a plan of one task, and is compared with that task's row, agent run time, not the plan total; the `Forecast` line says so. If the CLI refuses, with one line starting `agentpace:`, relay that line as printed and stop: no retry with other flags or another session.
+4. **How they held up.** `agentpace score` with no id also shows how the scored forecasts held up. Those verified by a session and those attested by the user are rated apart, and each group shows rates only from 5 scored forecasts. Relay those lines as printed. Never compute a rate yourself, never put one in a README, and never call the rates published data: they are the user's own, kept on their machine.
 
 ## Limits to state when they matter
 
