@@ -411,6 +411,65 @@ class Marketplace(unittest.TestCase):
                         self.assertNotIn(phrase.lower(), description.lower())
 
 
+class PluginDirectory(unittest.TestCase):
+    # The skills folder is the plugin submitted to Anthropic's plugin directory.
+    def setUp(self):
+        path = SKILLS / ".claude-plugin" / "plugin.json"
+        self.manifest = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_the_manifest_has_exactly_the_ruled_fields(self):
+        self.assertEqual(
+            set(self.manifest),
+            {
+                "name",
+                "version",
+                "description",
+                "author",
+                "homepage",
+                "repository",
+                "license",
+                "keywords",
+                "skills",
+            },
+        )
+        self.assertEqual(self.manifest["name"], "agentpace")
+        self.assertEqual(self.manifest["author"], {"name": "mohamedzhioua"})
+        self.assertEqual(self.manifest["homepage"], "https://github.com/mohamedzhioua/agentpace")
+        self.assertEqual(self.manifest["repository"], "https://github.com/mohamedzhioua/agentpace")
+        self.assertEqual(self.manifest["license"], "MIT")
+        self.assertEqual(self.manifest["keywords"], ["estimation", "forecasting", "planning"])
+        self.assertEqual(self.manifest["skills"], ".")
+
+    def test_the_version_matches_the_package(self):
+        from agentpace import __version__
+
+        self.assertEqual(self.manifest["version"], __version__)
+
+    def test_the_description_is_the_marketplace_entry_s(self):
+        path = REPO / ".claude-plugin" / "marketplace.json"
+        marketplace = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(self.manifest["description"], marketplace["plugins"][0]["description"])
+
+    def test_no_file_in_the_plugin_reaches_256_kib(self):
+        paths = sorted(path for path in SKILLS.rglob("*") if path.is_file())
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=str(path.relative_to(SKILLS))):
+                self.assertLess(path.stat().st_size, 256 * 1024)
+
+    def test_the_readme_discloses_what_runs_and_that_nothing_is_sent(self):
+        text = (SKILLS / "README.md").read_text(encoding="utf-8")
+        prose = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+        self.assertGreaterEqual(len(prose.split()), 40)
+        self.assertIn("Nothing is sent anywhere", prose)
+        self.assertIn("No hook, MCP server or script ships in this plugin", prose)
+        self.assertIn("pipx install agentpace", prose)
+        self.assertIn("~/.agentpace", prose)
+        for name in EXPECTED:
+            with self.subTest(skill=name):
+                self.assertIn(f"`{name}`", prose)
+
+
 class PluginRoute(unittest.TestCase):
     def test_the_readme_gives_the_one_line_plugin_install(self):
         readme = (REPO / "README.md").read_text(encoding="utf-8")
