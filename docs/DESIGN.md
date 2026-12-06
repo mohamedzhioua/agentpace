@@ -596,6 +596,15 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 - **Each score on its own basis.** Inside a group, a one-run score is read against its task row and any other against the plan total, as recorded on the score.
 - **Kept:** the pooled fields of `Summary`, for its callers and tests; the summary text never reads them. **Still true:** rates never enter the README.
 
+### Ruling for the December 2026 plan (P4d, the routine in the skills, 0.17.1)
+
+Fable 5.2 ruled on 2026-12-06; Codex was at its usage limit, so Fable ruled alone. The two estimating skills now walk the cycle: record, work, score. No command, output or number changed.
+
+- **The assistant picks nothing.** A skill records a forecast only when the user asks or agrees. It scores with `--session` only on a session the user names, never the latest by itself, and with `--actual` only on a figure the user gave, never one it worked out. That keeps "`score` matching the last session by itself" out at the skill too (see the ruling for 0.9), and keeps "attested by you" true.
+- **Rates are relayed, never computed.** The skills pass on the lines `score` prints and say the rates are the user's own.
+- **Frontmatter unchanged.** Neither description names scoring, so smoke prompt 9 runs as five turns of one session. It tests the skill body, not whether a new session finds it.
+- **A store of published rows.** The `score --session` test on published rows stands in the start lookup alone: a published batch is keyed by its contributor's secret, so no other home's cache can hold its start.
+
 ## 12. Sources
 
 Repos, audited at: `kiloloop/agent-estimate@8857979`, `MMMProd-Org/claude-eta@5448ae4` (the `mmmprod/claude-eta` URL redirects there), `ZhangHanDong/agent-estimation@71a4697`, `ecappa/web-dev-estimation@c61fb1c`, `MedAdemBHA/mythical-agent-month@b60165f`.

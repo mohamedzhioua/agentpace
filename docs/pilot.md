@@ -34,13 +34,15 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
 2. **Record a forecast.**
 
    ```bash
-   agentpace estimate plan.json --record
+   agentpace estimate plan.json --record --plan-name "billing API"
    ```
 
-   It prints the range, then `recorded forecast <id> in <path>` on stderr. Note the id. If someone already gave a timeline for this work, pass it on as given: `agentpace estimate plan.json --record --quoted "2 weeks"`. It is shown beside the range as quoted and kept with the forecast.
+   It prints the range, then `recorded forecast <id> in <path>` on stderr. Note the id. The plan name is yours to choose, one line of at most 80 characters, so you can tell your forecasts apart; it stays in your local ledger, so never paste it into the report. `--plan-name` and `--revises` need agentpace 0.15.0 or later; upgrade an older install with `uv tool upgrade agentpace`. If someone already gave a timeline for this work, pass it on as given: `agentpace estimate plan.json --record --plan-name "billing API" --quoted "2 weeks"`. It is shown beside the range as quoted and kept with the forecast.
+
+   If the plan changes before the work starts, record the new plan as a revision: `agentpace estimate plan.json --record --plan-name "billing API" --revises <id>`, with the id of the forecast it revises. It is a new forecast with its own id, and the original stays in the ledger as it was. Score the one whose plan matches the work you did.
 3. **Do the work** as you normally would, with Claude Code, Codex or both, in a session started after you recorded the forecast. Note the first agent's start, the last one's finish and any pause over 15 minutes, in case it cannot be scored.
 4. **Put the session in the store.** Run `agentpace ingest` (`--source codex` for Codex), unless the hook already did.
-5. **Find the session.** `agentpace runs` lists your latest runs with their references. Any run reference from the session you worked in will do.
+5. **Find the forecast and the session.** `agentpace score` with no id lists the forecasts not yet scored, with their id, issue date, P80, plan name and the forecast each revises. A revision and the forecast it revises carry the same name here, so tell them apart by `revises <id>`; the one you do not score stays listed, and that is expected. `agentpace runs` lists your latest runs with their references. Any run reference from the session you worked in will do.
 6. **Score the forecast.**
 
    ```bash

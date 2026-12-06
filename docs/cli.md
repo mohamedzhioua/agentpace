@@ -95,6 +95,14 @@ note: runs.jsonl has no recorded idle cap: it was filled before agentpace kept o
 
 Runs whose transcripts the harness has deleted are not rebuilt; they stay in the renamed file, which `estimate --data` can still read. Labels are re-applied by run reference, and a label made on a row from another cap may no longer match its run, so check `agentpace runs` afterwards. Do the same to repair a store that was filled under two caps. The record cannot see a write by an agentpace older than 0.13.0, which ignores it.
 
+**A default store started at another cap,** such as by `agentpace ingest --idle-cap 600`, keeps that cap. An ingest at a cap other than the default neither reads nor writes the cache, so its sessions have no cached start. The `--hook` ingest runs at the default cap, so into this store it adds nothing and says nothing, and exits 0. An `agentpace ingest` by hand at the default is refused with exit 2 and prints the reason:
+
+```text
+agentpace: runs.jsonl was filled with a 600 s idle cap, and this ingest asked for 900 s. Nothing was ingested. A store keeps one cap; for another, pass --out with a new file
+```
+
+`score --session` on one of this store's sessions is refused, for want of a cached start, unless a default-cap ingest of that session also ran, such as `agentpace ingest --out other.jsonl`: any default-cap ingest fills the shared cache, whatever file it wrote, and the cache holds the start that proves the session began after the forecast. The score is then verified, and prints its idle-cap note (see [score](#score)). To get back to one store at the default cap, rebuild it with the two steps above, naming the old file for its cap, such as `runs-600.jsonl`. Rename its record with it, `runs.jsonl.clock.json` to `runs-600.jsonl.clock.json`, so `estimate --data` still reads that file at 600 s; the first ingest then writes a new record at the default. The hook adds to the rebuilt store again.
+
 ## runs
 
 ```text

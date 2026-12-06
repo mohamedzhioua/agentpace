@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.17.1 - 2026-12-06
+
+### Changed
+
+- The estimating skills (`agentpace`, `/pace-estimate`) walk the cycle: record, work, score. When you ask, they record the forecast with `estimate --record`, with `--plan-name` only for a name you gave and `--revises` for a forecast it replaces. After the work they score it with `score <id> --session <ref>` on the session you name, never one they pick, or with `score <id> --actual` on your own timed figure, never one they worked out. They relay the lines `score` prints, a refusal included, and never compute a rate. No frontmatter changed.
+- `docs/cli.md`, under The idle cap: what happens to a default store started at another cap. The hook adds nothing to it and says nothing, an ingest by hand at the default is refused, and `score --session` is refused for want of a cached start unless a default-cap ingest of that session also ran, into any file. It gives the steps back to one store at the default cap.
+- `docs/pilot.md`: a cycle records with `--plan-name`, records a changed plan with `--revises`, and finds the forecast with `agentpace score`. Both flags need 0.15.0 or later.
+
+### Added
+
+- `docs/skill-smoke.md`: prompt 9, the cycle in five turns of one session, and a rule that no other prompt may record. The record gains the rows of 2026-12-06. Prompts 1, 3, 5, 6, 7 and 9 passed the first run.
+- Tests: a full cycle (record, ingest, score, summary) through the CLI in a scratch home, on a synthetic Claude Code history and on a synthetic Codex rollout, with the real start lookup; and a session score on a store of published rows, which prints no idle-cap note.
+
+No command, output, `--json` key or published number changed.
+
 ## 0.17.0 - 2026-12-06
 
 ### Changed

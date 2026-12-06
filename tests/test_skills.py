@@ -305,11 +305,27 @@ class Skills(unittest.TestCase):
         self.assertIn("do not go on to `--write`", text)
         self.assertIn("a record that cannot be read", text)
 
-    def test_the_smoke_check_names_eight_prompts_and_the_idle_cap_line(self):
+    def test_the_cycle_leaves_the_session_the_actual_and_the_record_to_the_user(self):
+        # DESIGN 11 keeps "`score` matching the last session by itself" out; a skill that picked
+        # the session would bring it back. "Attested by you" is true only of the user's figure.
+        text = (SKILLS / "agentpace" / "SKILL.md").read_text(encoding="utf-8")
+        cycle = text.split("## Record, work, score", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("record nothing until they say yes", cycle)
+        self.assertIn("only on the one they name", cycle)
+        self.assertIn("Never pick a session yourself, not even the latest one", cycle)
+        self.assertIn("never work one out yourself", cycle)
+        self.assertIn("Never compute a rate yourself", cycle)
+        self.assertNotIn("README", cycle)
+        estimate = (SKILLS / "pace-estimate" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Only when the user asks", estimate)
+        self.assertIn("never one you pick, not even the latest one", estimate)
+        self.assertIn("never one you worked out", estimate)
+
+    def test_the_smoke_check_names_nine_prompts_and_the_idle_cap_line(self):
         text = (REPO / "docs" / "skill-smoke.md").read_text(encoding="utf-8")
         section = text.split("## The prompts", 1)[1].split("\n## ", 1)[0]
         labels = re.findall(r"^- \*\*(\d+b?)\. ", section, re.MULTILINE)
-        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8"])
+        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8", "9"])
         self.assertIn("the `Idle cap:` line when the CLI printed one", text)
         self.assertIn("Idle cap:", section)
         items = dict(re.findall(r"^- \*\*(\d+b?)\. (.*)$", section, re.MULTILINE))
@@ -325,6 +341,10 @@ class Skills(unittest.TestCase):
         self.assertIn("not published rows", items["8"])
         self.assertIn("agentpace: runs.jsonl has no recorded idle cap", items["8"])
         self.assertIn("no `--write`", items["8"])
+        self.assertIn('`--record --plan-name "billing API"`', items["9"])
+        self.assertIn("it asks which session did the work", items["9"])
+        self.assertIn("agentpace: that session ran before the forecast was issued", items["9"])
+        self.assertIn("Five turns of one session", items["9"])
         self.assertIn("the P80 alone is enough", text)
         self.assertIn(
             "it says that the result is rough and that it is not the CLI's range",

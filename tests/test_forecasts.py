@@ -15,7 +15,7 @@ from agentpace.adapters import get_adapter
 from agentpace.adapters.base import RawRun
 from agentpace.cache import RunCache
 from tests import test_codex
-from tests.synthetic import dataset, row, write_store
+from tests.synthetic import dataset, row, simple_run, write_run, write_store
 from tests.test_skills import BANNED_PHRASES
 
 REPO = Path(__file__).resolve().parent.parent
@@ -986,6 +986,89 @@ class CodexOneRun(test_codex.Temp):
         self.assertIn("runs.jsonl was filled with a 600 s idle cap", err)
         (score,) = forecasts.read(paths.forecasts_file()).scores
         self.assertEqual((score["verified"], score["basis"]), (True, "task"))
+
+
+class FullCycle(test_codex.Temp):
+    """Record, ingest, score and summarize in a scratch home, on synthetic histories. The start
+    lookup is the real one: the cache the ingest filled."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.root / "runs.jsonl"
+        schema.write_rows(self.data, dataset())
+        self.plan = self.root / "plan.json"
+
+    def cycle(self, plan, issued_at, write_history, source):
+        self.plan.write_text(json.dumps(plan), encoding="utf-8")
+        with mock.patch.object(forecasts, "utc_now", return_value=issued_at):
+            code, _, err = self.run_cli(
+                "estimate",
+                str(self.plan),
+                "--data",
+                str(self.data),
+                "--draws",
+                "300",
+                "--record",
+                "--plan-name",
+                "billing API",
+            )
+        self.assertEqual(code, 0, err)
+        self.assertRegex(err, r"^recorded forecast [0-9a-f]+ in ")
+        (key,) = forecasts.read(paths.forecasts_file()).forecasts
+        history = write_history()
+        code, _, err = self.run_cli("ingest", str(history), "--source", source)
+        self.assertEqual(code, 0, err)
+        code, out, err = self.run_cli("score")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Not yet scored: 1 forecast.", out)
+        self.assertIn(f"  {key}, issued {issued_at[:10]}, P80 ", out)
+        self.assertIn(', plan "billing API"', out)
+        code, out, err = self.run_cli("runs")
+        self.assertEqual((code, err), (0, ""))
+        ref = out.splitlines()[-1].split()[0]
+        code, scored, err = self.run_cli("score", key, "--session", ref)
+        self.assertEqual((code, err), (0, ""))
+        self.assertTrue(scored.startswith(f"Forecast {key}"))
+        self.assertEqual(scored.splitlines()[-1], f"Recorded score for {key}.")
+        (score,) = forecasts.read(paths.forecasts_file()).scores
+        self.assertEqual((score["source"], score["verified"]), ("session", True))
+        code, out, err = self.run_cli("score")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(
+            out.splitlines()[:4],
+            [
+                "Your forecasts, n = 1, of which 0 attested by you.",
+                "Verified by your sessions: not enough scored forecasts (n = 1, need 5), so 4 "
+                "more are needed.",
+                "Attested by you: not enough scored forecasts (n = 0, need 5), so 5 more are "
+                "needed.",
+                "Not yet scored: none.",
+            ],
+        )
+        return scored, score
+
+    def test_a_full_cycle_on_claude_code(self):
+        def history():
+            folder = self.root / "projects"
+            write_run(folder, "p", "s", "a", simple_run(0, 300))
+            write_run(folder, "p", "s", "b", simple_run(400, 600))
+            return folder
+
+        # The synthetic Claude Code history starts at 2026-03-02T09:00:00Z.
+        scored, score = self.cycle(PLAN, "2026-03-02T08:00:00Z", history, "claude-code")
+        self.assertEqual(score["actual_s"], 1000)
+        self.assertNotIn("basis", score)
+        self.assertIn("(that session's span on its own clock", scored)
+
+    def test_a_full_cycle_on_codex(self):
+        def history():
+            self.write([test_codex.meta(), *test_codex.turn(0, 600, "t1")])
+            return self.history
+
+        # The synthetic Codex rollout starts at 2026-11-02T09:00:00Z.
+        scored, score = self.cycle(ONE_TASK, "2026-11-02T08:00:00Z", history, "codex")
+        self.assertEqual(score["basis"], "task")
+        self.assertIn(", its one task (agent run time):", scored.splitlines()[0])
 
 
 if __name__ == "__main__":
