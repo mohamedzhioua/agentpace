@@ -6,6 +6,7 @@ import dataclasses
 import json
 from typing import Any
 
+from agentpace import forecasts
 from agentpace.estimate import HumanPart, PlanRange
 
 HUMAN_PART = "Human part (review, testing, decisions, waiting between agent turns)"
@@ -163,13 +164,19 @@ def plan_json(plan: PlanRange, idle_cap: dict[str, Any] | None = None) -> str:
 
 
 def score_text(forecast: dict[str, Any], score: dict[str, Any], source: str) -> str:
+    """The forecast's quantiles are those of the score's basis: the plan total, or for one run,
+    the single task row."""
     actual = score["actual_s"]
+    quantiles = forecasts.quantiles_for(forecast, score)
+    if quantiles is None:
+        raise ValueError(forecasts.NO_TASK_ROW)
     hits = ", ".join(
-        f"P{key[1:]} {'yes' if actual <= forecast[key] else 'no'}" for key in ("p50", "p80", "p90")
+        f"P{key[1:]} {'yes' if actual <= quantiles[key] else 'no'}" for key in ("p50", "p80", "p90")
     )
+    basis = ", its one task (agent run time)" if score.get("basis") == forecasts.TASK_BASIS else ""
     lines = [
-        f"Forecast {forecast['id']}: P50 {duration(forecast['p50'])}, "
-        f"P80 {duration(forecast['p80'])}, P90 {duration(forecast['p90'])}",
+        f"Forecast {forecast['id']}{basis}: P50 {duration(quantiles['p50'])}, "
+        f"P80 {duration(quantiles['p80'])}, P90 {duration(quantiles['p90'])}",
         f"Actual: {duration(actual)} ({source})",
         f"Within: {hits}",
     ]

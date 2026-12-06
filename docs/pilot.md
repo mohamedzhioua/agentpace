@@ -47,13 +47,13 @@ To log each Claude Code subagent run as it finishes, you can add the opt-in hook
    agentpace score <id> --session <ref>
    ```
 
-   The actual is the span of that session's completed runs on the session clock. It fits only when that one session held all of this plan's work and nothing else. It is refused when the session has fewer than 2 completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
+   The actual is the span of that session's completed runs on the session clock. It fits only when that one session held all of this plan's work and nothing else. A plan of one task can score against a session of one run, such as a single Codex turn; that run's duration is then compared with the task's row, not the plan total. A plan of more than one task needs 2 or more completed runs. It is refused when the session has too few completed runs, began before the forecast, or has no cached start to prove it began after. When the session cannot be scored this way, time the work yourself and attest it:
 
    ```bash
    agentpace score <id> --actual "95 min"
    ```
 
-   Use `--actual` for a session with one run, a single Codex turn, work spread over several sessions, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
+   Use `--actual` for a plan of more than one task done in a session with one run, work spread over several sessions, or work the store did not log, such as work in Claude Code's main conversation with no subagent. The duration is a number and a unit: `min`, `h`, `d`, `w` or `mo`. Scoring the same id again records a new score, and the latest one counts.
 
 ### What to time when attesting with `--actual`
 

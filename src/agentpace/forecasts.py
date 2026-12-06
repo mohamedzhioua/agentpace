@@ -155,7 +155,10 @@ def _valid(record: Any) -> bool:
             isinstance(record.get(key), (int, float)) for key in ("p50", "p80", "p90")
         )
     if record.get("kind") == SCORE:
-        return isinstance(record.get("actual_s"), int)
+        # No basis means the plan total, as in every score before 0.16; the only one written
+        # is the task row, and any other is skipped rather than guessed at.
+        basis = record.get("basis", TASK_BASIS)
+        return isinstance(record.get("actual_s"), int) and basis == TASK_BASIS
     return False
 
 
@@ -200,9 +203,16 @@ def unscored(ledger: Ledger) -> list[Record]:
 # cap. That is the same quantity the forecast predicts and the backtest scores. It is not wall
 # clock, and no allowance for the human part is added to it. With `--actual`, the user attests the
 # figure themselves.
+#
+# A session of one run scores only a forecast whose plan has one task, and then against that
+# task's row (agent run time), not the plan total: the total divides the work by a throughput
+# learned only from sessions of 2 or more runs, while one run's span is just its duration. Such a
+# score carries `"basis": "task"`; a score without the key compares with the plan total.
 
 MIN_RATED = 5
 QUANTILE_KEYS = (("p50", 0.5), ("p80", 0.8), ("p90", 0.9))
+PLAN_BASIS, TASK_BASIS = None, "task"
+NO_TASK_ROW = "that forecast holds no task row to compare one run with; use --actual to attest it"
 
 
 class ScoreRefused(ValueError):
@@ -224,12 +234,42 @@ def session_span(rows: Sequence[Mapping[str, Any]]) -> int:
     return max(1, end - min(int(row["offset_s"]) for row in rows))
 
 
-def _quote_closer(forecast: Mapping[str, Any], actual_s: int) -> bool | None:
-    """Whether the quoted timeline was closer to the actual than the P50, by ratio."""
-    quoted = forecast.get("quoted_s")
-    if not isinstance(quoted, int) or quoted <= 0 or forecast["p50"] <= 0 or actual_s <= 0:
+def _number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def plan_tasks(forecast: Mapping[str, Any]) -> int | None:
+    """How many tasks the forecast's plan holds, or None when the record does not say."""
+    plan = forecast.get("plan")
+    tasks = plan.get("tasks") if isinstance(plan, Mapping) else None
+    return len(tasks) if isinstance(tasks, list) else None
+
+
+def task_row(forecast: Mapping[str, Any]) -> dict[str, float] | None:
+    """The P50, P80 and P90 of a one-task forecast's task row (agent run time). None unless the
+    plan has exactly one task and the record holds that one row with all three, never a guess."""
+    tasks = forecast.get("tasks")
+    if plan_tasks(forecast) != 1 or not isinstance(tasks, list) or len(tasks) != 1:
         return None
-    return abs(math.log(quoted / actual_s)) < abs(math.log(forecast["p50"] / actual_s))
+    row = tasks[0]
+    if not isinstance(row, Mapping) or not all(_number(row.get(key)) for key, _ in QUANTILE_KEYS):
+        return None
+    return {key: row[key] for key, _ in QUANTILE_KEYS}
+
+
+def quantiles_for(forecast: Mapping[str, Any], score: Mapping[str, Any]) -> dict[str, float] | None:
+    """The P50, P80 and P90 a score is compared with, by its basis: the task row for
+    `"basis": "task"`, else the plan total. None when the forecast lacks that task row."""
+    if score.get("basis", PLAN_BASIS) == TASK_BASIS:
+        return task_row(forecast)
+    return {key: forecast[key] for key, _ in QUANTILE_KEYS}
+
+
+def _quote_closer(quoted: Any, p50: float, actual_s: int) -> bool | None:
+    """Whether the quoted timeline was closer to the actual than the P50, by ratio."""
+    if not isinstance(quoted, int) or quoted <= 0 or p50 <= 0 or actual_s <= 0:
+        return None
+    return abs(math.log(quoted / actual_s)) < abs(math.log(p50 / actual_s))
 
 
 def score_record(
@@ -240,7 +280,9 @@ def score_record(
     verified: bool,
     scored_at: str,
     session: str | None = None,
+    basis: str | None = PLAN_BASIS,
 ) -> Record:
+    """`basis` is kept only when it is the task row, so a plan-total score stays as before."""
     record: Record = {
         "kind": SCORE,
         "id": forecast["id"],
@@ -248,8 +290,13 @@ def score_record(
         "actual_s": actual_s,
         "source": source,
         "verified": verified,
-        "quote_closer": _quote_closer(forecast, actual_s),
     }
+    if basis is not PLAN_BASIS:
+        record["basis"] = basis
+    quantiles = quantiles_for(forecast, record)
+    if quantiles is None:
+        raise ScoreRefused(NO_TASK_ROW)
+    record["quote_closer"] = _quote_closer(forecast.get("quoted_s"), quantiles["p50"], actual_s)
     if session is not None:
         record["session"] = session
     return record
@@ -257,13 +304,24 @@ def score_record(
 
 def check_session(
     forecast: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], first_start: float | None
-) -> int:
-    """The actual for a session score, or a refusal. A session scores only when it provably
-    started after the forecast was issued."""
-    if len(rows) < 2:
-        raise ScoreRefused(
-            "that session has fewer than 2 completed local runs; run `agentpace ingest`"
-        )
+) -> tuple[int, str | None]:
+    """The actual and basis for a session score, or a refusal. A session scores only when it
+    provably started after the forecast was issued.
+
+    The session is always one the user named: matching a session by itself stays out. One run
+    scores only a forecast whose plan has one task, and its basis is then that task's row."""
+    if not rows:
+        raise ScoreRefused("that session has no completed local runs; run `agentpace ingest`")
+    basis = PLAN_BASIS
+    if len(rows) == 1:
+        if plan_tasks(forecast) != 1:
+            raise ScoreRefused(
+                "that session has fewer than 2 completed local runs, and only a plan of one task "
+                "scores against one run; run `agentpace ingest`, or use --actual to attest it"
+            )
+        if task_row(forecast) is None:
+            raise ScoreRefused(NO_TASK_ROW)
+        basis = TASK_BASIS
     issued = parse_issued(forecast["issued_at"])
     if min(row["week"] for row in rows) < iso_week_of(issued):
         raise ScoreRefused("that session ran before the forecast was issued, so it cannot score it")
@@ -273,7 +331,7 @@ def check_session(
         )
     if first_start < issued:
         raise ScoreRefused("that session started before the forecast was issued")
-    return session_span(rows)
+    return session_span(rows), basis
 
 
 def _pinball(actual: float, predicted: float, q: float) -> float:
@@ -293,10 +351,13 @@ class Summary:
 
 
 def summarize(ledger: Ledger) -> Summary:
+    # Each forecast is read with the P50, P80 and P90 of its score's basis. A score whose basis
+    # the forecast cannot give is not compared.
     pairs = [
-        (ledger.forecasts[key], score)
+        ({**forecast, **quantiles}, score)
         for key, score in latest_scores(ledger.scores).items()
-        if key in ledger.forecasts
+        if (forecast := ledger.forecasts.get(key)) is not None
+        and (quantiles := quantiles_for(forecast, score)) is not None
     ]
     attested = sum(not score["verified"] for _, score in pairs)
     within = pinball = None

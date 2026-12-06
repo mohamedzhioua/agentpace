@@ -270,7 +270,7 @@ With an id from `estimate --record`, scores that forecast and records the score 
 
 | Option | Meaning |
 |---|---|
-| `--session REF` | A session, or any run reference from `runs` (its session is used). The actual is the span of that session's completed local runs on its own clock. It is refused when the session has fewer than 2 completed runs, ran before the forecast was issued, or has no cached start to prove it began after the forecast. |
+| `--session REF` | A session, or any run reference from `runs` (its session is used). The actual is the span of that session's completed local runs on its own clock. A session of one completed run scores only a forecast whose plan has one task, and is then compared with that task's row (agent run time), not the plan total: one run's span is just its duration, while the plan total also carries the throughput learned from sessions of 2 or more runs. Such a score is recorded with `"basis": "task"`; a score without it was compared with the plan total. It is refused when the session has no completed runs, when it has fewer than 2 and the plan has more than one task, when the forecast holds no task row to compare one run with, when the session ran before the forecast was issued, or when it has no cached start to prove it began after the forecast. |
 | `--actual DURATION` | Your own figure, attested by you, such as `"2h"` or `"3 days"`: a number and one of `min`, `h`, `d`, `w`, `mo`, or their long forms. 1 d = 86,400 s, 1 w = 7 d, 1 mo = 30 d. |
 
 stdout: the forecast, the actual and whether it fell within each quantile, plus the quote's ratio to the actual when one was recorded. stderr: a count of damaged ledger lines, if any were skipped. With `--session`, a note when your store's idle cap was never recorded:
