@@ -4,6 +4,16 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.14.2 - 2026-12-06
+
+### Added
+
+- A pilot kit, to test the forecasts on other people's work. `docs/pilot.md` gives the steps: setup in three commands for one harness, then two cycles in two ISO weeks by 2027-01-02, each a recorded forecast, the work and the actual (`score --session`, or `score --actual` when the session cannot be scored). When attesting, time from the first agent start to the last agent finish, a pause longer than 15 minutes counting as 15 minutes: the session clock at its 900 s idle cap. The human part is reported apart, as the tester's own figure.
+- An issue form, "Pilot report": version, harness, setup time, each cycle's forecast against its actual and whether that came from `--session` or `--actual`, the planning decision the range changed or "none", friction, and whether the tester stopped. Stopping and "it did not help" are results.
+- README and CONTRIBUTING point to the pilot; sign-up is issue #68.
+
+agentpace sends nothing: the report is a public issue the tester writes. No command, output or published number changed.
+
 ## 0.14.1 - 2026-12-06
 
 ### Added
