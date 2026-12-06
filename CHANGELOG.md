@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.13.3 - 2026-12-06
+
+### Added
+
+- README: the locked holdout's result beside its status, in seven generated claims. On 44 whole sessions from 2026-W46 to 2026-W49 the P80 covered 100% and the P90 100%; a single task's P80 covered 82.7% (CI 77.0% to 87.9%), and week by week it ran from 71% to 90%.
+  - **Fixed before any number was seen:** that sentence and "This is the forward test.", word for word, five claims.
+  - **Added after they were seen:** one sentence, two claims. Both whole-session figures came out above target, which is a miss on the cautious side, so the README prints the P50's coverage, 75%, and the typical P90 to P50 ratio, 3.3x (2.7x on the selection weeks).
+  - The whole-session figures carry no interval: the report holds none, and with every session inside its P80 a session bootstrap would print 100% to 100%.
+  - The 44 are the sessions with 5 or more completed runs. The single-task and weekly figures cover all 51 Claude Code sessions of those weeks, 1,199 runs.
+
+### Changed
+
+- README: the time-split whole-session test is no longer called "the forward test of plan totals". It scores the weeks that chose the method; the forward test is the locked holdout. The report and DESIGN section 6 keep the old name until 0.14.0.
+- No published number moves. `backtest.py`, `docs/backtest.json` and `docs/backtest.md` are unchanged.
+
 ## 0.13.2 - 2026-12-06
 
 ### Added
