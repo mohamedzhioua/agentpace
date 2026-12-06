@@ -295,7 +295,19 @@ Each of these does something better than agentpace:
 - **Pooled by kind, risk and model only.** A cell with fewer than 30 runs leans on broader cells, with a warning. Repository size is not recorded, and `size` is an edit count measured after the run, so neither can segment the published runs. Long integration work has no cell of its own. `risk` in the rows is the agent's role (review and research agents `low`, migration agents `high`, all else `normal`), and a plan's `risk` is read the same way, so marking a task `high` does not lengthen its range.
 - **Two harnesses, still one person.** The published rows hold Claude Code subagent runs and, since 0.6.0, Codex turns, all from the same contributor. Codex is scored on its own, never in the headline. Each Codex exec session is a single turn, so the session effect and the parallelism factor learn nothing from Codex, and a Codex plan borrows Claude Code's session structure. Gemini CLI, OpenCode and Cline have experimental adapters: built from each tool's source, not yet verified on real sessions, with no published rows (`validate` rejects them until each adapter is verified; [how to verify one](docs/verify-adapter.md)), and problems go in an [issue](https://github.com/mohamedzhioua/agentpace/issues). Other harnesses have no adapter.
 - **No human allowance, and short waits sit inside the clock.** The plan total is a forecast on the session clock, which counts agent runs and the gaps between them, each gap up to the idle cap (900 s in the published rows). So a wait on you shorter than that sits inside the total, a longer one is clipped at the cap, and no allowance for review, testing or decisions is added. Every estimate says so on its own lines and never derives the human part from agent time. `agentpace turns` measures your own wait per human turn from your main-session timestamps and keeps it on your machine. That is elapsed time, not effort, shown beside the range and never added to it.
-- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 26 of 4,826 (0.5%), codex 39 of 267 (14.6%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded.
+- **Failed runs are under-counted.** Only runs with a clear completion signal train the estimator, so P90 may run low. Recorded runs that did not complete (failed or unknown), by harness: <!-- claim:not_completed_by_harness -->claude-code 26 of 4,826 (0.5%), codex 39 of 267 (14.6%)<!-- /claim -->. Those are harness outcomes, not task acceptance, and every estimate prints the counts for the rows it loaded. The groups below split those runs by outcome and by tool activity; they are descriptive, not a diagnosis, because the harness records only that a run ended without completing, and the error text is never copied.
+  <!-- claim:incomplete_breakdown -->
+  | Harness | Group | Runs | Min | Median | Max |
+  |---|---|---:|---:|---:|---:|
+  | claude-code | zero-tool failures | 0 | - | - | - |
+  | claude-code | failures with tool activity | 5 | 3 min | 23 min | 38 min |
+  | claude-code | unknown outcome, zero-tool | 1 | 3 s | 3 s | 3 s |
+  | claude-code | unknown outcome, with tool activity | 20 | 4 s | 15 min | 77 min |
+  | codex | zero-tool failures | 10 | 3 s | 4 s | 6 s |
+  | codex | failures with tool activity | 27 | 43 s | 9 min | 2.0 h |
+  | codex | unknown outcome, zero-tool | 0 | - | - | - |
+  | codex | unknown outcome, with tool activity | 2 | 4 min | 4 min | 5 min |
+  <!-- /claim -->
 - **Size is not used by default.** Stored size is measured after a run, so it would leak the answer into the forecast.
 - **The transcript format is undocumented.** It may change, and Claude Code removes old transcripts, so run `agentpace ingest` regularly.
 - **Dependencies are untested.** The whole-session test cannot see real dependencies.

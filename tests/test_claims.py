@@ -293,6 +293,82 @@ class NotCompletedByHarness(unittest.TestCase):
                 self.assertNotRegex(unmarked, rf"(?<![\d.]){re.escape(share)}")
 
 
+def _breakdown_cells(table: str) -> dict[tuple[str, str], list[str]]:
+    """The body rows of a generated not-completed breakdown, keyed by harness and group."""
+    cells = {}
+    for line in table.strip().splitlines()[2:]:
+        harness, group, *rest = (part.strip() for part in line.strip().strip("|").split("|"))
+        cells[(harness, group)] = rest
+    return cells
+
+
+FAILED_GROUPS = ("zero-tool failures", "failures with tool activity")
+UNKNOWN_GROUPS = ("unknown outcome, zero-tool", "unknown outcome, with tool activity")
+
+
+class IncompleteBreakdown(unittest.TestCase):
+    """The not-completed runs split by outcome and tool activity, descriptive and never a cause."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.rows = schema.read_dataset([paths.seed_dir()])
+        cls.value = claims.values(
+            cls.rows, json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
+        )["incomplete_breakdown"]
+
+    def test_the_groups_add_up_to_each_harness_not_completed_total(self):
+        cells = _breakdown_cells(self.value)
+        summary = est.outcome_summary(self.rows).by_harness
+        self.assertTrue(summary)
+        for harness in summary:
+            with self.subTest(harness=harness.harness):
+                failed = sum(int(cells[(harness.harness, g)][0]) for g in FAILED_GROUPS)
+                unknown = sum(int(cells[(harness.harness, g)][0]) for g in UNKNOWN_GROUPS)
+                self.assertEqual(failed, harness.failed)
+                self.assertEqual(unknown, harness.unknown)
+        self.assertEqual(len(cells), 4 * len(summary))
+
+    def test_each_group_gets_its_count_and_min_median_max(self):
+        rows = [
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=5),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=3),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=4),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=4, duration_s=600),
+            synthetic.row(harness="codex", outcome="failed", tool_calls=9, duration_s=1200),
+            synthetic.row(harness="codex", outcome="unknown", tool_calls=2, duration_s=60),
+            synthetic.row(harness="codex", outcome="completed", tool_calls=0, duration_s=7),
+            synthetic.row(harness="codex", outcome="completed", tool_calls=3, duration_s=9000),
+        ]
+        cells = _breakdown_cells(claims._incomplete_breakdown(rows))
+        self.assertEqual(cells[("codex", "zero-tool failures")], ["3", "3 s", "4 s", "5 s"])
+        self.assertEqual(
+            cells[("codex", "failures with tool activity")], ["2", "10 min", "15 min", "20 min"]
+        )
+        self.assertEqual(
+            cells[("codex", "unknown outcome, with tool activity")], ["1", "60 s", "60 s", "60 s"]
+        )
+
+    def test_an_empty_group_shows_no_runs_and_no_durations(self):
+        rows = [
+            synthetic.row(harness="codex", outcome="failed", tool_calls=0, duration_s=5),
+            synthetic.row(harness="claude-code", outcome="completed"),
+        ]
+        cells = _breakdown_cells(claims._incomplete_breakdown(rows))
+        self.assertEqual(cells[("codex", "unknown outcome, zero-tool")], ["0", "-", "-", "-"])
+        for group in (*FAILED_GROUPS, *UNKNOWN_GROUPS):
+            self.assertEqual(cells[("claude-code", group)], ["0", "-", "-", "-"], group)
+        self.assertEqual(_breakdown_cells(claims._incomplete_breakdown([])), {})
+
+    def test_the_failed_runs_bullet_carries_the_marker_and_no_cause(self):
+        lines = self.readme.splitlines()
+        bullet = "- **Failed runs are under-counted.**"
+        at = next(i for i, line in enumerate(lines) if line.startswith(bullet))
+        self.assertIn("not a diagnosis", lines[at])
+        self.assertNotIn("provider", lines[at])
+        self.assertEqual(lines[at + 1], "  <!-- claim:incomplete_breakdown -->")
+
+
 PROJECT_PLAN_CLAIMS = (
     "project_plan_sessions",
     "project_plan_projects",
