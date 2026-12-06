@@ -367,6 +367,8 @@ class IncompleteBreakdown(unittest.TestCase):
         self.assertIn("not a diagnosis", lines[at])
         self.assertNotIn("provider", lines[at])
         self.assertEqual(lines[at + 1], "  <!-- claim:incomplete_breakdown -->")
+        # The figures sit in the table; the sentence after the counts holds none.
+        self.assertNotRegex(lines[at].rsplit("<!-- /claim -->", 1)[1], r"\d")
 
 
 PROJECT_PLAN_CLAIMS = (
