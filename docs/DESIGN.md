@@ -275,6 +275,8 @@ for each draw:
 
 **Claude Code plugin.** Since 0.12.5, `.claude-plugin/marketplace.json` makes the repository a Claude Code plugin marketplace that serves one plugin, `agentpace`, from the repository root, with no `plugin.json`, no hooks and no version. Real install on 2026-11-09 with Claude Code 2.1.319: in a fresh profile, `claude plugin validate --strict` passed and `claude plugin install agentpace --marketplace mohamedzhioua/agentpace`, the shell form of the README's one line, installed `agentpace@agentpace` at `daac559` with four skills and no hooks, agents, MCP servers or LSP servers; `claude plugin update` later moved it to `7a5b609`, whose skill files are byte-identical to the repository's at that commit. That profile was not signed in, so the session checks loaded the installed copy with `--plugin-dir` in the maintainer's own signed-in profile, which carried other plugins and no other copy of these skills, with agentpace 0.12.9 from PyPI and an empty store. `/agentpace:pace-estimate` on the example plan relayed the CLI's lines character for character; "How long will the billing feature take?" triggered `agentpace:agentpace`; with `agentpace` on no PATH the skill showed `uv tool install agentpace` and installed nothing. Nothing was shared. With the skill folders also in the project's `.claude/skills/`, each skill loaded twice, once as `/pace-estimate` and once as `/agentpace:pace-estimate`, so the README says to install one route. These are dated single passes, like the trigger evals below.
 
+**Plugin directory.** Since 0.15.1, the `skills/` folder is also a plugin for Anthropic's plugin directory, with its own `skills/.claude-plugin/plugin.json` (`"skills": "."`) and `skills/README.md`. Its `version` moves with each release, like CITATION. The repository's own marketplace stays as ruled in 0.13, with no version field. README and skills name the directory route only after the listing is live and a real install is recorded here.
+
 **Trigger evals.** Each run used the same 9 prompts, one fresh session per prompt, with only `skills/` installed: 6 questions about how long software work takes, one of them re-answering a quoted "3 month project", and 3 near misses (baking bread, a git rebase's CPU time, and a request to write a date function). These are dated single passes, evidence rather than guarantees, and they are not README claims.
 
 | Date | Host and model | How a trigger was detected | Positives | Near misses |
@@ -561,6 +563,17 @@ Fable 5.2 ruled on 2026-12-06, with an independent opinion from Codex (gpt-6-ast
 - **Matching uses the batch,** never a raw session id.
 - **Still out:** `score` matching the last session by itself (see the ruling for 0.9). **Still declined:** a clock field in the forecast ledger (see the ruling for the 0.14 round).
 - **The flag is `--plan-name`, not `--plan`,** because the positional plan file is already `plan`, and `--plan NAME` would invite `--plan plan.json`. `--plan` itself is refused, so a shortened flag cannot store a file name.
+
+### Ruling for the plugin directory (0.15.1)
+
+Fable 5.2 ruled on 2026-12-06.
+
+- **Submit now.** A new listing waits on a person for an unfixed time. Once it is listed, P4d's skill edits arrive as a new version, which gets only the automated scan.
+- **The plugin folder is `skills/`, not the root.** At the root the whole repository would be the plugin, and the data files under `data/runs/` would put every version on a reviewer hold. `skills/.claude-plugin/plugin.json` sets `"skills": "."`, and the skills stay where they are, once.
+- **Versions.** `plugin.json` carries a version, bumped each release like CITATION, because `--strict` fails a missing one. `marketplace.json` keeps none, as ruled in 0.13.
+- **Fallback:** a root `plugin.json` with the same fields and no `skills`, accepting the hold. Never a copied skills folder.
+- **Its own patch,** not with P4d, so a hold or a rejection does not hold back the skills release.
+- **A `directory` branch.** The directory follows a `directory` branch, moved to each release after its PyPI check and never while the first listing is in review, so skill edits on `main` do not enter a review early.
 
 ## 12. Sources
 
