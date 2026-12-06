@@ -4,6 +4,35 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.13.2 - 2026-12-06
+
+### Added
+
+- Data: 1,663 rows from the maintainer, late 2026-W45 to 2026-W49, in `data/runs/4546788e7930eccd-2026-W45-2026-W49.jsonl`: 1,607 Claude Code subagent runs and 56 Codex turns, under the same contributor, so the dataset is still one person's. They come from 117 new sessions (61 Claude Code, 56 Codex) and from later runs of 4 sessions already published (312 rows, in 2026-W45 and W46).
+  - **Withheld: 1 session, 1 row.** The maintainer's tooling sessions were chosen by a filter named before any outcome was read: Codex rollouts whose working folder is a temporary folder, or which ran as `codex exec` in this repository; Claude Code subagent runs in a project whose folder is a temporary folder. One session matched, a Claude Code session run from a temporary folder on 2026-11-23, and it is left out with `share --drop-session`. Its batch appears nowhere in `data/runs`, so its 1 row is withheld and none stays. The three Codex rollouts of the maintainer's own tooling on 2026-11-07 are no longer on disk, so nothing from them is in this file. Whether the 0.6.0 file holds them cannot be checked from the rollouts: none of the nine maintainer scratch folders on record hashes to a published project, and no published Codex project holds three sessions.
+  - **Published keys.** Of the 293 published sessions, 6 still have transcripts on disk, and each reproduces every one of its published keys, so none is withheld. 4 of them gained later runs, which are in this file.
+  - **Numbers that moved.** The shipped method stays `shrunk`, by the tie rule: `weighted` has the lowest selection loss, 975.6 against 981.2, inside the interval (-17.2 to +27.0). The frozen-method fixture and the pin test are unchanged. Every README claim that changed, from 0.13.1:
+    - completed runs 3,383 to 5,028; sessions 293 to 410; projects 21 to 35; the last week 2026-W45 to 2026-W49; the largest project 67% to 70% of runs; the three largest sessions 45% to 36%; one run in ten took more than 20 min, now 22 min. Half still finish within 2 min.
+    - not completed, by harness: claude-code 13 of 3,219 (0.4%) to 26 of 4,826 (0.5%); codex 34 of 211 (16.1%) to 39 of 267 (14.6%).
+    - **the locked holdout:** "not enough data (no weeks after 2026-W45 yet)" to "ok", with 44 sessions of 5 or more completed runs after 2026-W45, where 20 are needed. Its results enter the README in 0.13.3, by a sentence fixed before they were seen.
+    - The selection-period figures move because sessions from late 2026-W45 join the W45 fold (DESIGN section 6). Selection losses: global 1276 to 1167, kind 1496 to 1372, backoff 1364 to 1258, shrunk 1047 to 981.2, weighted 1044 to 975.6.
+    - whole sessions 56 to 64; P50 coverage 59% (CI 45% to 71%) to 58% (CI 45% to 69%), P80 80% (CI 70% to 91%) to 81% (CI 70% to 91%), P90 91% (CI 84% to 98%) to 91% (CI 83% to 97%); pinball 19720 (CI 13260 to 28000) to 19210 (CI 12930 to 27060), against a sum of medians' 37990 to 36450; plan MAPE 249% to 224%, the sum of medians' 85% to 86%.
+    - single tasks: P80 coverage per session 77.7% (CI 71.4% to 83.8%) to 80.7% (CI 75.0% to 86.2%), per run 88.8% to 89.8%; MdAPE 78% to 76%; pinball 1047 (CI 831 to 1316) to 981 (CI 802 to 1197); MAPE 494% to 436%, against the global median's 234% to 216%.
+    - baselines' pinball: fixed rounds 1308 to 1194, its gap +75 to +467 now +36 to +410; global median 1719 to 1628, +373 to +991 now +380 to +948; the human-time guess 7569 to 7326, +5725 to +7439 now +5576 to +7241.
+    - week by week, per run, 60% to 94% now 78% to 94% (per session unchanged, 66% to 86%). In 2026-W45, the last selection week: per session 66% to 86%, per run 60% to 80%, from 8 to 18 sessions.
+    - places where a baseline won, 21 to 19.
+    - the project split: the largest project, a Codex one, holds 137 of 212 held-out sessions, now 137 of 272; P80 coverage 88.9% to 84.0%.
+    - whole sessions with projects held out: 63 sessions across 11 projects to 115 across 14; P80 87% (CI 79% to 95%) to 87% (CI 81% to 93%); P90 95% (CI 89% to 100%) to 94% (CI 90% to 97%); the interval for a sum of medians' pinball minus agentpace's -7019 to +27430, now +2279 to +20930, wholly above zero for the first time.
+    - the example estimate: total P50 2.4 h to 1.7 h, P80 5.9 h to 4.0 h, P90 9.0 h to 6.2 h. The Opus feature cell grew from 205 to 408 runs, and each feature task's P50 moved from 30 to 23 min, P80 from about 86 to 62 min and P90 from 2.5 h to 1.7 h; the docs task's P50 72 s to 66 s and P90 13 to 12 min; effective parallelism at cap 3, 0.90 from 29 sessions to 0.93 from 46; throughput set the total in 76% of simulations, now 73%; runs 3383 to 5028, not completed 47 to 65.
+    - the quoted example: total P50 4.3 h to 3.3 h, P80 10.3 h to 7.6 h, P90 15.7 h to 11.5 h; the tests cell n 2 to 3.
+    - the portable prompt's table: every cell gained runs. All kinds: n 3,383 to 5,028, P80 8 to 10 min, P90 20 to 22 min. Opus features: n 205 to 408, P50 33 to 24 min, P80 66 to 60 min, P90 87 to 76 min. New rows for `claude-fable-5-2` (other 40, review 55) and `gpt-6.2-sol` (other 31), and two with too few runs; `other` x `low` x `claude-sonnet-5-5` now has a range (54 runs).
+    - Unchanged: the winner, the median run, the per-session weekly range, the plan width (2.7x), the plan MdAPE (67%), the sum of medians' P80 coverage (5%), the four selection weeks, and one contributor.
+
+### Changed
+
+- README: "In the latest week" reads "In the last of those weeks", because weeks after 2026-W45 now exist and that figure stays pinned to the last selection week.
+- Tests: the check that data values appear only inside claim markers skips a value equal to a target the README prints in its tables (50%, 80%, 90%). The last selection week's per-run P80 coverage is now exactly 80%.
+
 ## 0.13.1 - 2026-11-10
 
 ### Changed
