@@ -104,7 +104,9 @@ def session_weeks(rows: Sequence[Row]) -> dict[str, str]:
 
 
 def time_folds(rows: Sequence[Row]) -> list[Fold]:
-    """Rolling origin: train on all earlier weeks, test on one week."""
+    """Rolling origin: train on sessions that began in earlier weeks, test on those that began in
+    one week. A session brings every run it made, so a fold can train on runs dated after its test
+    week."""
     weeks = session_weeks(rows)
     folds = []
     for week in sorted(set(weeks.values())):

@@ -158,7 +158,7 @@ The text form starts with the total, the clock note and the human part:
 ```text
 Plan total on the session clock: P50 …, P80 …, P90 …
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
-Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State it separately; do not derive it from the agent time.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 ```
 
 The clock note gives the default cap. When rows other than the bundled seed take part, your local store or `--data`, one more line sits above it, under the total and under the `Quoted:` line when there is one. It names the idle cap each source was clipped at, from the record `ingest` keeps beside a rows file.
@@ -173,7 +173,7 @@ Idle cap: not recorded (--data rows).
 
 A rows file with no record counts as 900 s when every row in it is a published row, and as not recorded otherwise. For one clock, pass `--data` with rows ingested under it. With only the bundled seed, whose rows are at 900 s, the line is absent.
 
-With `--quoted`, one line sits directly under the total. It holds the quote verbatim and is never converted into agent time or compared with the range:
+With `--quoted`, one line sits directly under the total. It holds the quote verbatim and is never converted or compared with the range:
 
 ```text
 Quoted: "3 weeks" (calendar time, as quoted; unverified, not converted)

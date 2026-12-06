@@ -247,8 +247,10 @@ def _plan_section(plans: dict[str, Any]) -> list[str]:
         "## Whole sessions (oracle-structure)",
         "",
         f"Each of {plans['sessions']} held-out sessions with at least 5 completed runs is treated "
-        "as a plan. This is the forward test of plan totals; the next section holds out projects "
-        "instead of weeks. Real dependencies are not "
+        "as a plan. These sessions come from the weeks that chose the method; the forward test "
+        "is the locked holdout below, which scores whole sessions from later weeks once it has "
+        "enough of them. The next section holds out projects instead of weeks. Real dependencies "
+        "are not "
         "recorded, so the critical path falls back to the longest run, and the observed peak "
         "concurrency stands in for the agent cap, even though that peak is itself an outcome. "
         "It tests the throughput and session terms, not dependency planning.",
@@ -477,8 +479,9 @@ def markdown(report: dict[str, Any]) -> str:
         "Time split, pre-run",
         splits["time"],
         "pre-run",
-        f"Train on earlier weeks, test on {', '.join(splits['time']['folds'])}. This is the "
-        "honest forecast and the headline.",
+        "Train on sessions that began in earlier weeks, test on sessions that began in "
+        f"{', '.join(splits['time']['folds'])}. A session counts in the week it began, with every "
+        "run it made later. This is the honest forecast and the headline.",
     )
     time = stored["splits"]["time"]
     lines += _interval_lines(time["tracks"]["pre-run"], winner, time["intervals"])

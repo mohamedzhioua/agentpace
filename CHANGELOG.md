@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-06
+
+### Changed
+
+- **`agentpace estimate` prints a new human part line.** It ends "State the human part separately; do not derive it from the plan total." in place of "State it separately; do not derive it from the agent time." The measured form, printed by `estimate` and `score` after `agentpace turns`, ends "Do not derive the human part from the plan total." The total is on the session clock, so "the agent time" misnamed it. A script that matches the old line needs the new one. The first line, every number and `--json` are unchanged.
+- The estimating skills (`agentpace`, `/pace-estimate`) never say the human part is "not included", "left out" or "excluded", and never tell the user to add it to the total: waits shorter than the idle cap already sit inside the session clock. They call the per-task rows agent run time. The `/pace-estimate` description says "ranges for the plan total on the session clock"; no other frontmatter changed.
+- The portable prompt's step 7 says "from that total". README and `docs/cli.md` say "measured agent runs" and "never converted", no longer "converted into agent time".
+- The report and DESIGN section 6 no longer call the time-split whole-session test "the forward test of plan totals". Its sessions come from the weeks that chose the method; the forward test is the locked holdout. Both now say what a time fold trains on: sessions that began in earlier weeks, each with every run it made later, so a fold can train on runs dated after its test week, as first happened in 0.13.2. `docs/backtest.md` is regenerated: two sentences change, no number.
+
+### Added
+
+- `docs/skill-smoke.md`: three meanings gate prompts 1, 3, 5, 6 and 7, and the record gains the 13 rows of 2026-12-06. Seven of eight passed the first run. Prompt 1 failed: under a correct block it said to treat the human part "as a separate amount on top". The wording was amended once at the review and the five gated prompts ran again: all five passed. The failed row stays.
+
+No published number moved, and `docs/backtest.json` is unchanged.
+
 ## 0.13.3 - 2026-12-06
 
 ### Added
