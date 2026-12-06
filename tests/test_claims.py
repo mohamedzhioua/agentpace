@@ -78,9 +78,13 @@ class Published(unittest.TestCase):
         # `project_top_harness` is a harness name such as "codex", which the README also uses
         # as an ordinary word, for example `--source codex`. It is not a number from the data.
         words = {"project_top_harness"}
+        # The README prints the targets 50%, 80% and 90% in its tables. Those cells are masked,
+        # so a claim whose value equals a target (the last selection week's per-run P80 coverage
+        # can be exactly 80%) is still found anywhere else outside a marker.
+        targets = re.compile(r"\| (?:50|80|90)% \|| \(target 80%\)")
         for document in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
             text = (REPO / document).read_text(encoding="utf-8")
-            unmarked = claims._MARKER.sub("", text)
+            unmarked = targets.sub("", claims._MARKER.sub("", text))
             for name, value in self.known.items():
                 if name in words or len(value) < 3:
                     continue

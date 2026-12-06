@@ -3,7 +3,7 @@
 
 Protocol `model-offset-v1`, registered on `main` at `ed9f597` and frozen in [PROTOCOL.md](PROTOCOL.md) (sha256 `a93eb65a6a02f56258afbfe44bba8eba310f08a41f0118118deefc5428597414`). A challenger to `shrunk`, scored on the locked holdout only, with its own random streams (seed 20261107). No number here enters the README, the site, a claim or `docs/backtest.*`.
 
-Data: 3,430 runs in `data/runs/`, latest week 2026-W45, sha256 `5db655b60824bb72d27d1032ac2c2952985fe1523635866fceb69ce8ca798a0a`.
+Data: 5,093 runs in `data/runs/`, latest week 2026-W49, sha256 `1ef45c06b578681d59eba1f63e065086306412593d42c1b3a09e7739a8cf6c7b`.
 
 `SELECTION_LAST_WEEK` is 2026-W45. The 4 time folds up to it are forecast so the challenger's stream is consumed in order; they are never scored or printed.
 
@@ -15,14 +15,116 @@ Data: 3,430 runs in `data/runs/`, latest week 2026-W45, sha256 `5db655b60824bb72
 
 | Gate | Result | Found |
 |---|---|---|
-| G0 | fail | `docs/backtest.json` locked status: not enough data (no weeks after 2026-W45 yet); 0 of 10 affected Claude Code sessions; 0 of 50 affected Claude Code rows |
-| G1 | not evaluable | challenger minus `shrunk`, session pinball: Claude Code not evaluable; affected sessions not evaluable; both upper ends must be below zero |
-| G2 | not evaluable | no Claude Code locked rows |
-| G3 | not evaluable | no locked Claude Code session with 5+ completed runs |
-| G4 | not evaluable | 0 Codex locked rows, 50 needed |
+| G0 | fail | `docs/backtest.json` locked status: ok; 3 of 10 affected Claude Code sessions; 4 of 50 affected Claude Code rows |
+| G1 | pass | challenger minus `shrunk`, session pinball: Claude Code -19 to -4; affected sessions -51 to -24; both upper ends must be below zero |
+| G2 | pass | session-weighted P80 83.1% against 82.7%, P90 94.9% against 92.9%; at most 5 points below |
+| G3 | pass | row-weighted plan pinball 17550 against 17460, at most 1.05x |
+| G4 | pass | 51 Codex locked rows; row-weighted pinball 1316 against 1456, at most 1.05x |
 
 ## Locked holdout
 
 Weeks after 2026-W45. A row is affected when the challenger's cell differs from the incumbent's; a session is affected when any of its rows is.
 
-**No weeks after 2026-W45 yet.** Affected rows: 0 (0 Claude Code). Affected sessions: 0 (0 Claude Code).
+| Week | Train rows | Test rows | Forecast rows |
+|---|---:|---:|---:|
+| 2026-W46 | 3,825 | 396 | 395 |
+| 2026-W47 | 4,221 | 321 | 313 |
+| 2026-W48 | 4,542 | 259 | 255 |
+| 2026-W49 | 4,801 | 292 | 287 |
+
+Affected rows: 4 (4 Claude Code). Affected sessions: 3 (3 Claude Code).
+
+| Harness | Kind | Risk | Model | Affected rows | Affected sessions |
+|---|---|---|---|---:|---:|
+| claude-code | feature | normal | claude-fable-5-2 | 2 | 1 |
+| claude-code | other | normal | claude-fable-5-2 | 2 | 2 |
+
+### Offsets
+
+`beta` per model with `sqrt(diag C)`, per locked fold. It is a log-scale offset inside a kind and risk, confounded with what each model was given; it is not model speed.
+
+| Week | Model | beta | sqrt(C) |
+|---|---|---:|---:|
+| 2026-W46 | claude-fable-5-1 | +1.089 | 0.113 |
+| 2026-W46 | claude-fable-5-2 | +0.124 | 0.205 |
+| 2026-W46 | claude-haiku-5-5 | -0.656 | 0.190 |
+| 2026-W46 | claude-opus-5-5 | +0.645 | 0.106 |
+| 2026-W46 | claude-sonnet-5-5 | -1.162 | 0.109 |
+| 2026-W46 | gpt-6-astra | -0.251 | 0.175 |
+| 2026-W46 | gpt-6-luna | -0.070 | 0.205 |
+| 2026-W46 | gpt-6-sol | -0.029 | 0.205 |
+| 2026-W46 | gpt-6.1-sol | +0.310 | 0.126 |
+| 2026-W47 | claude-fable-5-1 | +0.901 | 0.108 |
+| 2026-W47 | claude-fable-5-2 | +1.052 | 0.155 |
+| 2026-W47 | claude-haiku-5-5 | -0.764 | 0.186 |
+| 2026-W47 | claude-opus-5-5 | +0.481 | 0.099 |
+| 2026-W47 | claude-sonnet-5-5 | -1.369 | 0.103 |
+| 2026-W47 | gpt-6-astra | -0.320 | 0.173 |
+| 2026-W47 | gpt-6-luna | -0.083 | 0.203 |
+| 2026-W47 | gpt-6-sol | -0.042 | 0.203 |
+| 2026-W47 | gpt-6.1-sol | +0.143 | 0.122 |
+| 2026-W48 | claude-fable-5-1 | +0.931 | 0.108 |
+| 2026-W48 | claude-fable-5-2 | +1.098 | 0.138 |
+| 2026-W48 | claude-haiku-5-5 | -0.791 | 0.188 |
+| 2026-W48 | claude-opus-5-5 | +0.551 | 0.098 |
+| 2026-W48 | claude-sonnet-5-5 | -1.384 | 0.102 |
+| 2026-W48 | gpt-6-astra | -0.348 | 0.175 |
+| 2026-W48 | gpt-6-luna | -0.087 | 0.205 |
+| 2026-W48 | gpt-6-sol | -0.047 | 0.205 |
+| 2026-W48 | gpt-6.1-sol | +0.077 | 0.120 |
+| 2026-W49 | claude-fable-5-1 | +0.871 | 0.109 |
+| 2026-W49 | claude-fable-5-2 | +1.162 | 0.135 |
+| 2026-W49 | claude-haiku-5-5 | -0.777 | 0.191 |
+| 2026-W49 | claude-opus-5-5 | +0.530 | 0.098 |
+| 2026-W49 | claude-sonnet-5-5 | -1.325 | 0.102 |
+| 2026-W49 | gpt-6-astra | -0.344 | 0.176 |
+| 2026-W49 | gpt-6-luna | -0.087 | 0.209 |
+| 2026-W49 | gpt-6-sol | -0.047 | 0.209 |
+| 2026-W49 | gpt-6.1-sol | +0.090 | 0.121 |
+| 2026-W49 | gpt-6.2-astra | -0.073 | 0.206 |
+
+### Claude Code locked rows
+
+51 sessions, 1199 rows.
+
+| Method | Weighting | P50 cov. | P80 cov. | P90 cov. | P90/P50 | Pinball |
+|---|---|---:|---:|---:|---:|---:|
+| shrunk | session | 49.0% | 82.7% | 92.9% | 4.6x | 914 |
+| shrunk | row | 52.3% | 84.2% | 94.5% | 4.5x | 830 |
+| model-offset-v1 | session | 48.6% | 83.1% | 94.9% | 4.7x | 903 |
+| model-offset-v1 | row | 51.8% | 84.6% | 94.6% | 4.6x | 821 |
+
+### Affected Claude Code sessions
+
+3 sessions, 70 rows.
+
+| Method | Weighting | P50 cov. | P80 cov. | P90 cov. | P90/P50 | Pinball |
+|---|---|---:|---:|---:|---:|---:|
+| shrunk | session | 40.5% | 85.3% | 88.4% | 5.3x | 1355 |
+| shrunk | row | 45.7% | 81.4% | 87.1% | 4.7x | 1285 |
+| model-offset-v1 | session | 41.2% | 86.9% | 89.1% | 5.0x | 1321 |
+| model-offset-v1 | row | 47.1% | 84.3% | 88.6% | 4.7x | 1257 |
+
+### Paired intervals
+
+Challenger minus `shrunk`, session-weighted pinball, 95% session bootstrap: Claude Code locked rows -19 to -4; affected sessions -51 to -24.
+
+### Whole sessions (oracle-structure)
+
+Locked Claude Code sessions with 5+ completed runs: 44. The observed peak concurrency stands in for the cap and the longest run for the critical path.
+
+| Method | Weighting | P50 cov. | P80 cov. | P90 cov. | P90/P50 | Pinball |
+|---|---|---:|---:|---:|---:|---:|
+| shrunk | session | 75.0% | 100.0% | 100.0% | 3.3x | 17460 |
+| shrunk | row | 75.0% | 100.0% | 100.0% | 3.3x | 17460 |
+| model-offset-v1 | session | 75.0% | 100.0% | 100.0% | 3.3x | 17550 |
+| model-offset-v1 | row | 75.0% | 100.0% | 100.0% | 3.3x | 17550 |
+
+### By harness
+
+| Harness | Sessions | Rows | Affected rows | Method | Pinball, row | Pinball, session | P80 cov., session |
+|---|---:|---:|---:|---|---:|---:|---:|
+| claude-code | 51 | 1199 | 4 | shrunk | 830 | 914 | 82.7% |
+| claude-code | 51 | 1199 | 4 | model-offset-v1 | 821 | 903 | 83.1% |
+| codex | 51 | 51 | 0 | shrunk | 1456 | 1456 | 96.1% |
+| codex | 51 | 51 | 0 | model-offset-v1 | 1316 | 1316 | 96.1% |

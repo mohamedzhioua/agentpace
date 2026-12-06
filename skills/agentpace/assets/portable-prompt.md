@@ -11,25 +11,30 @@ Measured durations of completed agent runs (Claude Code subagents and Codex turn
 <!-- claim:cell_table -->
 | Task kind | Recorded risk | Model | Runs | P50 | P80 | P90 |
 |---|---|---|---:|---:|---:|---:|
-| docs | normal | all models | 21 | too few runs | | |
-| docs | normal | claude-sonnet-5-5 | 21 | too few runs | | |
-| feature | normal | all models | 1,353 | 56 s | 3 min | 24 min |
-| feature | normal | claude-sonnet-5-5 | 1,148 | 50 s | 2 min | 2 min |
-| feature | normal | claude-opus-5-5 | 205 | 33 min | 66 min | 87 min |
-| other | low | all models | 48 | 4 min | 13 min | 20 min |
-| other | low | claude-sonnet-5-5 | 29 | too few runs | | |
-| other | low | claude-opus-5-5 | 12 | too few runs | | |
-| other | normal | all models | 397 | 9 min | 26 min | 44 min |
-| other | normal | gpt-6.1-sol | 157 | 9 min | 18 min | 26 min |
-| other | normal | claude-opus-5-5 | 95 | 24 min | 63 min | 83 min |
-| other | normal | claude-sonnet-5-5 | 78 | 5 min | 15 min | 21 min |
-| other | normal | claude-fable-5-1 | 46 | 11 min | 32 min | 41 min |
-| other | normal | gpt-6-astra | 16 | too few runs | | |
-| review | low | all models | 1,560 | 2 min | 6 min | 12 min |
-| review | low | claude-opus-5-5 | 1,255 | 2 min | 5 min | 8 min |
-| review | low | claude-fable-5-1 | 198 | 7 min | 15 min | 22 min |
-| review | low | claude-sonnet-5-5 | 107 | 3 min | 12 min | 19 min |
-| all kinds | all | all models | 3,383 | 2 min | 8 min | 20 min |
+| docs | normal | all models | 22 | too few runs | | |
+| docs | normal | claude-sonnet-5-5 | 22 | too few runs | | |
+| feature | normal | all models | 1,869 | 60 s | 7 min | 29 min |
+| feature | normal | claude-sonnet-5-5 | 1,459 | 49 s | 88 s | 2 min |
+| feature | normal | claude-opus-5-5 | 408 | 24 min | 60 min | 76 min |
+| other | low | all models | 77 | 4 min | 10 min | 15 min |
+| other | low | claude-sonnet-5-5 | 54 | 4 min | 11 min | 14 min |
+| other | low | claude-opus-5-5 | 13 | too few runs | | |
+| other | low | claude-haiku-5-5 | 10 | too few runs | | |
+| other | normal | all models | 660 | 9 min | 29 min | 50 min |
+| other | normal | claude-opus-5-5 | 223 | 21 min | 54 min | 86 min |
+| other | normal | gpt-6.1-sol | 160 | 9 min | 18 min | 26 min |
+| other | normal | claude-sonnet-5-5 | 114 | 3 min | 12 min | 16 min |
+| other | normal | claude-fable-5-1 | 54 | 10 min | 31 min | 42 min |
+| other | normal | claude-fable-5-2 | 40 | 17 min | 37 min | 86 min |
+| other | normal | gpt-6.2-sol | 31 | 3 min | 4 min | 6 min |
+| other | normal | gpt-6-astra | 17 | too few runs | | |
+| other | normal | gpt-6.2-astra | 12 | too few runs | | |
+| review | low | all models | 2,394 | 3 min | 7 min | 14 min |
+| review | low | claude-opus-5-5 | 1,876 | 2 min | 5 min | 10 min |
+| review | low | claude-fable-5-1 | 266 | 6 min | 13 min | 20 min |
+| review | low | claude-sonnet-5-5 | 197 | 3 min | 12 min | 19 min |
+| review | low | claude-fable-5-2 | 55 | 20 min | 32 min | 42 min |
+| all kinds | all | all models | 5,028 | 2 min | 10 min | 22 min |
 <!-- /claim -->
 
 Recorded risk is the agent's role in the run, not a rating of the work: read-only review and research agents are `low`, migration agents `high`, everything else `normal`. A row with fewer than 30 runs shows no range: 30 is the estimator's own pooling threshold, and this prompt cannot widen an interval the way the agentpace CLI does. Slower rows for stronger models reflect what those models were given, not their speed.
