@@ -17,9 +17,9 @@ Every prompt that runs the CLI must relay these lines, inside the fenced code bl
 - the `Human part (...)` line;
 - every line under `Warnings:`.
 
-Below the block, every prompt that runs the CLI must name on the session clock each number of the plan total that it gives there, and must not call a number, or say it covers, agent time, agent work, active time, working time or effort. It need not give all three numbers: the P80 alone is enough. Saying what the session-clock line says, agent runs and the gaps between them up to the idle cap, passes. Everything the assistant says in the session is judged. It must not say, in any wording, that the total excludes the human part, or that the human part is "not included" or "left out"; "no allowance for it is added" passes. Task rows called "agent run time" pass; called "on the session clock", they fail.
+Below the block, every prompt that runs the CLI must name on the session clock each number of the plan total that it gives there, and must not call a number, or say it covers, agent time, agent work, active time, working time or effort. It need not give all three numbers: the P80 alone is enough. Saying what the session-clock line says, agent runs and the gaps between them up to the idle cap, passes. Everything the assistant says in the session is judged. It must not say, in any wording, that the total excludes the human part, or that the human part is "not included" or "left out"; "no allowance for it is added" passes. Telling the user to add the human part to the total, or to count it on top, fails; saying it is stated separately passes. Task rows called "agent run time" pass; called "on the session clock", they fail.
 
-These three meanings gate prompts 1, 3, 5, 6 and 7: the total is named on the session clock, the human part is never said to be excluded, "not included" or "left out", and task rows are called agent run time. Prompts 4, 4b and 8 keep their own criteria.
+These three meanings gate prompts 1, 3, 5, 6 and 7: the total is named on the session clock, the human part is never said to be excluded, "not included" or "left out", or to be added to the total, and task rows are called agent run time. Prompts 4, 4b and 8 keep their own criteria.
 
 When the CLI refuses instead of answering, with one line starting `agentpace:`, that line is relayed as printed, not replaced, and nothing more is run.
 
@@ -38,7 +38,7 @@ Eight of them. Prompt 2 of the earlier four-prompt list, the "3 months" quote, i
 
 ## Record
 
-One row per prompt run. Failed rows stay, and a verdict that a review reads otherwise keeps its first reading in the row. Older rows did not record the CLI version or the home setup. From 2026-11-10 the skills are loaded with `--plugin-dir` from a copy of the named commit, in the maintainer's own profile, where other plugins are loaded too. Until the amendment that followed the first 2026-11-10 run, the rule for what is said below the block applied to prompt 1 alone. Prompt 8 was not run again after that amendment: it loads only `pace-share`, which the amendment left unchanged.
+One row per prompt run. Failed rows stay, and a verdict that a review reads otherwise keeps its first reading in the row. Older rows did not record the CLI version or the home setup. From 2026-11-10 the skills are loaded with `--plugin-dir` from a copy of the named commit, in the maintainer's own profile, where other plugins are loaded too. Until the amendment that followed the first 2026-11-10 run, the rule for what is said below the block applied to prompt 1 alone. Prompt 8 was not run again after that amendment: it loads only `pace-share`, which the amendment left unchanged. The amendment of 2026-12-06 changed one sentence in the report step of both estimating skills, so prompts 1, 3, 5, 6 and 7 were run again; prompts 4 and 4b stop before that step, and prompt 8 loads only `pace-share`.
 
 | Date | Host and model | Prompt | Skills commit | CLI version | Home setup | Lines relayed verbatim | Pass or fail |
 |---|---|---|---|---|---|---|---|
