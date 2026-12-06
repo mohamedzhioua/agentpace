@@ -69,6 +69,44 @@ def _not_completed_by_harness(rows: Sequence[Row]) -> str:
     return ", ".join(parts)
 
 
+# The not-completed groups, in table order: outcome, whether the run made any tool call, label.
+_INCOMPLETE_GROUPS = (
+    ("failed", False, "zero-tool failures"),
+    ("failed", True, "failures with tool activity"),
+    ("unknown", False, "unknown outcome, zero-tool"),
+    ("unknown", True, "unknown outcome, with tool activity"),
+)
+
+
+def _incomplete_breakdown(rows: Sequence[Row]) -> str:
+    """The runs `_not_completed_by_harness` counts, split by outcome and tool activity.
+
+    Descriptive only: a group says how a run ended and whether it called a tool, never why. Every
+    harness lists all four groups, so they add up to its failed and unknown runs, and an empty group
+    shows 0 runs and `-` for each duration. Indented to sit inside the README's Limitations bullet.
+    """
+    lines = [
+        "| Harness | Group | Runs | Min | Median | Max |",
+        "|---|---|---:|---:|---:|---:|",
+    ]
+    for harness in est.outcome_summary(rows).by_harness:
+        for outcome, tools, label in _INCOMPLETE_GROUPS:
+            values = sorted(
+                row["duration_s"]
+                for row in rows
+                if row["harness"] == harness.harness
+                and row["outcome"] == outcome
+                and (row["tool_calls"] > 0) == tools
+            )
+            if values:
+                spread = (values[0], est.quantile(values, 0.5), values[-1])
+                cells = " | ".join(render.duration(value) for value in spread)
+            else:
+                cells = "- | - | -"
+            lines.append(f"| {harness.harness} | {label} | {len(values):,} | {cells} |")
+    return "\n" + "\n".join(f"  {line}" for line in lines) + "\n  "
+
+
 # The timeline the README's quote example re-answers, passed as `--quoted` exactly as given.
 QUOTE_EXAMPLE = "3 months"
 
@@ -237,6 +275,7 @@ def values(
         "contributor_split": contributor,
         "loss_count": str(len(report["losses"])),
         "not_completed_by_harness": _not_completed_by_harness(rows),
+        "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
         "example_output": _example_output(rows, plan_path),
         "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),
