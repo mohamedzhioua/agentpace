@@ -4,6 +4,15 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.15.1 - 2026-12-06
+
+### Added
+
+- The `skills/` folder is a plugin that Anthropic's plugin directory can take: `skills/.claude-plugin/plugin.json`, an icon, and `skills/README.md`, which says what the skills run, read, write and send. The four skills are unchanged.
+- A `directory` branch marks the latest release, for the directory to follow.
+
+The plugin is not listed yet; README and skills name that route once it is live. `npx skills add` and the marketplace install work as before. No command, output or published number changed.
+
 ## 0.15.0 - 2026-12-06
 
 ### Added
