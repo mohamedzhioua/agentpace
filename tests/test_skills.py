@@ -190,7 +190,10 @@ class Skills(unittest.TestCase):
                 self.assertEqual(digest, FRONTMATTER_SHA256[path.parent.name])
 
     def test_skill_texts_carry_no_banned_phrase(self):
-        paths = sorted(path for path in SKILLS.rglob("*") if path.is_file())
+        # Every text file under skills/; the plugin's icon is the one image.
+        paths = sorted(
+            path for path in SKILLS.rglob("*") if path.is_file() and path.suffix != ".png"
+        )
         self.assertTrue(paths)
         for path in paths:
             text = path.read_text(encoding="utf-8")
