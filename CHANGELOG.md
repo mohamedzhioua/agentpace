@@ -4,6 +4,21 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-06
+
+### Changed
+
+- **`agentpace score` with no id rates verified and attested forecasts apart.** A forecast scored from a session (`--session`) is verified; one whose actual you gave (`--actual`) is attested. Each group gets its own line, with its own within-range rates and mean pinball loss, shown only once that group has 5 scored forecasts; until then the line gives its count and how many more are needed. No pooled rate is printed: 5 scored forecasts split 4 and 1 show no rate, where 0.16.0 rated them together.
+- The latest score of each forecast is taken first and the forecasts are split after that, so scoring a forecast again can move it to the other group.
+- The quoted-timeline comparison is split the same way: one line per group that holds a scored forecast with a parseable quote, rated only from 5 of them. The lines begin `Quoted timelines against actuals verified by your sessions` and `Quoted timelines against actuals attested by you`; the quote itself stays unverified.
+- **The summary's lines changed.** `Actual within: P50 ...` is now `Verified by your sessions, n = 5: actual within P50 ...` or `Attested by you, n = 5: actual within P50 ...`. `Not enough scored forecasts (n = 2, need 5).` is now one line per group, such as `Attested by you: not enough scored forecasts (n = 2, need 5), so 3 more are needed.` Both group lines always print, so the summary is at least one line longer. A script that matches the old lines, or reads this output by line position, needs the new layout.
+
+### Fixed
+
+- A score record with no `verified` key counts as attested. Before, `agentpace score` with no id stopped on it with an error. agentpace has never written such a record; a hand-edited ledger could hold one.
+
+The first line, the `Not yet scored` list and the closing line are unchanged, and so are `score ID`, the ledger file, `estimate`, `--json` and every published number. These rates are your own: they stay local and never enter the README. `docs/cli.md`, `docs/pilot.md` and DESIGN section 11 describe the split.
+
 ## 0.16.0 - 2026-12-06
 
 ### Added
