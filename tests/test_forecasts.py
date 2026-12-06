@@ -832,15 +832,15 @@ class ScoreCommand(RecordCommand):
         )
 
     def test_the_quote_comparison_needs_five_quotes_in_each_group(self):
+        verified = "Quoted timelines against actuals verified by your sessions"
+        attested = "Quoted timelines against actuals attested by you"
         self.scored(4, 1, quoted="3 weeks")
         lines = self.summary_lines()
         self.assertEqual(
             lines[3:5],
             [
-                "Quoted timelines, verified by your sessions: not enough to rate (n = 4, need 5), "
-                "so 1 more is needed.",
-                "Quoted timelines, attested by you: not enough to rate (n = 1, need 5), "
-                "so 4 more are needed.",
+                f"{verified}: not enough to rate (n = 4, need 5), so 1 more is needed.",
+                f"{attested}: not enough to rate (n = 1, need 5), so 4 more are needed.",
             ],
         )
         self.scored(1, 0, quoted="3 weeks")
@@ -849,10 +849,9 @@ class ScoreCommand(RecordCommand):
         self.assertEqual(
             lines[3:5],
             [
-                "Quoted timelines, verified by your sessions (n = 5, calendar time as quoted): "
-                "closer than the P50 in 0%, median 1814.4x the actual.",
-                "Quoted timelines, attested by you: not enough to rate (n = 1, need 5), "
-                "so 4 more are needed.",
+                f"{verified} (n = 5, calendar time as quoted): closer than the P50 in 0%, "
+                "median 1814.4x the actual.",
+                f"{attested}: not enough to rate (n = 1, need 5), so 4 more are needed.",
             ],
         )
         summary = forecasts.summarize(forecasts.read(paths.forecasts_file()))

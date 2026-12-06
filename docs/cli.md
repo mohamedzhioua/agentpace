@@ -264,7 +264,7 @@ Verified by your sessions, n = 5: actual within P50 40%, P80 80%, P90 100%. Mean
 Attested by you: not enough scored forecasts (n = 2, need 5), so 3 more are needed.
 ```
 
-The quoted-timeline comparison is split the same way, and each group needs 5 scored forecasts with a quote: `Quoted timelines, attested by you: not enough to rate (n = 2, need 5), so 3 more are needed.` Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
+The quoted-timeline comparison is split the same way, by where the actual came from; the quote itself stays unverified. Each group needs 5 scored forecasts with a parseable quote before its comparison is shown, and a group with none prints no line for it: `Quoted timelines against actuals attested by you: not enough to rate (n = 2, need 5), so 3 more are needed.` Above the closing line it lists the forecasts not yet scored, one per line, with the id, the day it was issued (UTC), the P80, and the plan name and the forecast it revises when they were recorded:
 
 ```text
 Not yet scored: 2 forecasts.

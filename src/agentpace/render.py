@@ -248,16 +248,17 @@ def ledger_summary_text(summary: Any, unscored: list[dict[str, Any]] | None = No
     for rates, label in groups:
         if not rates.quotes:
             continue
+        # The quote itself stays unverified (`quote_text`); the group names the actuals.
+        quoted = f"Quoted timelines against actuals {label.lower()}"
         if rates.quote_closer is None:
             lines.append(
-                f"Quoted timelines, {label.lower()}: not enough to rate (n = {rates.quotes}, "
-                f"need 5), so {_more(rates.quotes, 5)}."
+                f"{quoted}: not enough to rate (n = {rates.quotes}, need 5), so "
+                f"{_more(rates.quotes, 5)}."
             )
         else:
             lines.append(
-                f"Quoted timelines, {label.lower()} (n = {rates.quotes}, calendar time as quoted): "
-                f"closer than the P50 in {rates.quote_closer:.0%}, median "
-                f"{rates.quote_ratio:.1f}x the actual."
+                f"{quoted} (n = {rates.quotes}, calendar time as quoted): closer than the P50 "
+                f"in {rates.quote_closer:.0%}, median {rates.quote_ratio:.1f}x the actual."
             )
     if unscored is not None:
         lines.extend(unscored_lines(unscored))

@@ -65,7 +65,7 @@ It is not calendar time. Review, testing and decisions after the agents finish a
 
 Do the same with another plan in a different ISO week. `date +%G-W%V` prints the current one on macOS and Linux.
 
-Then run `agentpace score` with no id. It shows how your scored forecasts held up, and says when there are too few to rate. After two cycles it says five are needed to rate them; that is expected.
+Then run `agentpace score` with no id. It shows how your scored forecasts held up. Forecasts scored with `--session` and forecasts scored with `--actual` are rated apart, and each group says when it has too few to rate. After two cycles each says five are needed; that is expected.
 
 ## Report
 
