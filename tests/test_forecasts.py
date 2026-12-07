@@ -347,7 +347,10 @@ class RecordCommand(unittest.TestCase):
                 self.assertFalse(paths.forecasts_file().exists())
 
     def test_a_missing_parent_is_refused_and_never_guessed(self):
-        self.estimate("--record")
+        # The id is a hash of the issue time, so about 1 in 43 is all digits, and then
+        # its upper case is the id itself. Pin one with letters so every case is a miss.
+        with mock.patch.object(forecasts, "record_id", return_value="0a5c44f2"):
+            self.estimate("--record")
         (original,) = self.ledger()
         before = paths.forecasts_file().read_bytes()
         for parent in ("deadbeef", original[:4], original.upper(), f" {original}"):
