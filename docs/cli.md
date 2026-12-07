@@ -12,6 +12,7 @@ agentpace [--version] <command> [options]
 | [`runs`](#runs) | List recent local runs and their references |
 | [`label`](#label) | Correct the kind or risk of one run |
 | [`estimate`](#estimate) | P50/P80/P90 for a plan of tasks |
+| [`compare`](#compare) | Two plans' P50/P80/P90 side by side, on the same data |
 | [`score`](#score) | Score a recorded forecast, or show how your forecasts held up |
 | [`turns`](#turns) | Measure how long you wait between agent turns, kept local |
 | [`backtest`](#backtest) | Evaluate on held-out runs and write the published report |
@@ -257,6 +258,92 @@ One JSON object. Every duration is in seconds, as a number.
 | `idle_cap` | object | Present only when rows other than the bundled seed take part, under the same rule as the `Idle cap:` line, such as `{"seconds": 900, "sources": [{"source": "bundled seed", "seconds": 900}, {"source": "your local store", "seconds": 900}]}`. `seconds` is the one idle cap every source shares, else `null`. `sources` has one entry per source label and cap, in the line's order: `source` is `bundled seed`, `your local store` or `--data rows`, and its `seconds` is `null` when the cap is not recorded. |
 
 The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
+
+## compare
+
+```text
+agentpace compare A B [--data PATH]... [--method NAME] [--use-risk] [--draws N] [--seed N] [--json]
+```
+
+Estimates two plans on the same rows and shows their totals side by side, for questions such as "what if this plan runs with more agents, or with fewer tasks?". The rows are fitted once. Each plan is then simulated with the same seed and draws and its own random stream, so each side is exactly what `agentpace estimate` prints for that plan with the same options.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `A`, `B` | none | Two plan files in the [plan format](#plan-json). Each may have its own `agent_cap`. |
+| `--data PATH` | the seed data plus `~/.agentpace/runs.jsonl` if it exists | A rows file or folder. Repeatable. When given, only these rows are used, for both plans. |
+| `--method` | `shrunk` | As in `estimate`. |
+| `--use-risk` | off | As in `estimate`, for both plans. |
+| `--draws` | `20000` | Simulations per plan. At least 100. |
+| `--seed` | `20261107` | Random seed, the same for both plans. |
+| `--json` | off | Print both results as JSON instead of text. |
+
+`compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`; each of them, like any unknown flag, exits 2. It reads no plan from stdin. The human part line comes from `~/.agentpace/turns.jsonl`, as in `estimate` without `--turns`. A plan `estimate` would refuse is refused with exit 2 before anything is printed, and the message names the side, such as `agentpace: plan B: no plan file at that path`.
+
+stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
+
+- `Plan totals on the session clock, side by side:`, then the P50, P80 and P90 of A and of B and the difference, B minus A, with `+` when B is longer. The difference is taken before rounding, so it can differ from the difference of the two rounded figures. A last row gives both `agent_cap` values.
+- One line per side: `agent_cap N: effective parallelism X, from S sessions`, the parallelism and session count of that side's `Effective parallelism` line. With no multi-run sessions to learn from, it reads `agent_cap N: effective parallelism not learned yet, from 0 sessions`.
+- When the two caps differ and parallelism was learned, one sentence on what a gap between the caps rests on. Each cap takes its parallelism from one group of recorded sessions, grouped by peak concurrency: the nearest group at or below the cap, or the lowest group when the cap is below them all (see `effective_parallelism` under [`--json` output](#--json-output)). A session whose parallelism was above the cap counts at the cap. Two plans hold the same tasks when each task of one is in the other under the same id with every field the same, in any order; the plan's `model` counts as each task's. The sentence is one of four:
+  - Same tasks, different groups: `The two caps take their parallelism from different recorded sessions; the gap between the totals rests on those sessions alone.`
+  - Same tasks, one group, no session in it above the lower cap: `Both caps use the same recorded sessions, so the totals match; the data cannot tell these caps apart.`
+  - Same tasks, one group, a session in it above the lower cap: `Both caps use the same recorded sessions; a session whose parallelism was above a cap counts at that cap, and the gap between the totals rests on that limit alone.`
+  - Different tasks: `The two plans differ in their tasks as well as in agent_cap, so the gap between the totals does not show what the caps alone change; to see that, compare the same tasks at both caps.`
+
+  Equal caps print none of the four, and neither does a comparison with no parallelism learned.
+- After the first of the four, when the plan with the larger cap has the longer total in a row of the table, one more line names those rows: `The larger cap has the longer total at P50, P80 and P90. Only the median parallelism of the recorded sessions is kept from falling as the cap rises, so this can happen; it does not show that more agents slow the same work.`
+- Last: `The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.`
+
+stderr: the experimental-rows note, under the same rule as `estimate`, printed once for both plans.
+
+On the seed data shipped with 0.18.0, `examples/plan.json` (cap 3) against the same plan with `"agent_cap": 4` ends with this comparison, below the two `estimate` texts:
+
+```text
+Plan totals on the session clock, side by side:
+                   A          B   B minus A
+P50            1.7 h     84 min     -20 min
+P80            4.0 h      3.1 h     -51 min
+P90            6.2 h      4.8 h     -81 min
+agent_cap          3          4
+agent_cap 3: effective parallelism 0.93, from 46 sessions
+agent_cap 4: effective parallelism 1.27, from 10 sessions
+The two caps take their parallelism from different recorded sessions; the gap between the totals rests on those sessions alone.
+The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.
+```
+
+The same plan at cap 5 against cap 6 reads one group of recorded sessions:
+
+```text
+Plan totals on the session clock, side by side:
+                   A          B   B minus A
+P50            1.6 h      1.6 h         0 s
+P80            3.9 h      3.9 h         0 s
+P90            6.1 h      6.1 h         0 s
+agent_cap          5          6
+agent_cap 5: effective parallelism 1.52, from 9 sessions
+agent_cap 6: effective parallelism 1.52, from 9 sessions
+Both caps use the same recorded sessions, so the totals match; the data cannot tell these caps apart.
+The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.
+```
+
+At cap 4 against cap 5 the larger cap has the longer total:
+
+```text
+Plan totals on the session clock, side by side:
+                   A          B   B minus A
+P50           84 min      1.6 h     +13 min
+P80            3.1 h      3.9 h     +44 min
+P90            4.8 h      6.1 h     +76 min
+agent_cap          4          5
+agent_cap 4: effective parallelism 1.27, from 10 sessions
+agent_cap 5: effective parallelism 1.52, from 9 sessions
+The two caps take their parallelism from different recorded sessions; the gap between the totals rests on those sessions alone.
+The larger cap has the longer total at P50, P80 and P90. Only the median parallelism of the recorded sessions is kept from falling as the cap rises, so this can happen; it does not show that more agents slow the same work.
+The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.
+```
+
+These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences.
+
+With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` when it is shown. The comparison itself is text only.
 
 ## score
 
