@@ -117,8 +117,8 @@ For the agent skills, use [In your agent](#in-your-agent): the `npx` command, or
 
 | Skill | Say this | You get |
 |---|---|---|
-| [`agentpace`](skills/agentpace/SKILL.md) | "How long will the billing feature take?", or "my manager says this is a 3-month project" | The work split into agent tasks, a measured P50/P80/P90 range with its critical path, the human part on its own line, and any quoted timeline shown beside it as unverified |
-| [`/pace-estimate`](skills/pace-estimate/SKILL.md) | `/pace-estimate plan.json`, or a task list | The same estimate for a plan you hand it |
+| [`agentpace`](skills/agentpace/SKILL.md) | "How long will the billing feature take?", or "my manager says this is a 3-month project" | The work split into agent tasks, a measured P50/P80/P90 range with its critical path, the human part on its own line, and any quoted timeline shown beside it as unverified. Ask it to record the forecast, and when you tell it in the same conversation that the work is done, it scores the forecast against the session you name or your own timed figure |
+| [`/pace-estimate`](skills/pace-estimate/SKILL.md) | `/pace-estimate plan.json`, or a task list | The same estimate for a plan you hand it, with the same record and score when you ask |
 | [`/pace-log`](skills/pace-log/SKILL.md) | `/pace-log`, "log my agent runs", "that run was a bug fix" | Your runs ingested into `~/.agentpace`, labels corrected, and the opt-in hook that logs each run as it finishes |
 | [`/pace-share`](skills/pace-share/SKILL.md) | `/pace-share`, only when you ask | The exact rows you could contribute, previewed first. It writes a file only after you say yes, and sends nothing |
 
@@ -172,7 +172,7 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace runs` | List recent runs and their references |
 | `agentpace label <ref>` | Correct the kind or risk of a run |
 | `agentpace share` | Preview exact rows, or write a file to contribute |
-| `agentpace score [id]` | Score a recorded forecast against a session that started after it, or see how your forecasts held up |
+| `agentpace score [id]` | Score a recorded forecast against a session that started after it (`--session`) or against your own timed figure (`--actual`). With no id, see how your forecasts held up: those scored from a session and those scored from your own figure are rated apart, each once it has 5 scored forecasts |
 | `agentpace turns` | Measure how long you wait between agent turns, from your own main sessions. Kept local, never shared |
 
 | Maintain | What it does |
@@ -181,6 +181,8 @@ The quote is calendar time, as quoted, and nothing has checked it. The range is 
 | `agentpace validate` | Check data files: the bundled seed by default; contributors pass `data/runs` |
 | `agentpace site` | Refresh the data inside the static page |
 | `agentpace claims` | Check every number in this README against the data |
+
+Every command and flag is in the [CLI reference](docs/cli.md), with the output formats, the exit codes and the files agentpace keeps.
 
 `agentpace ingest` reads Claude Code subagent transcripts from `~/.claude/projects` and keeps rows in `~/.agentpace`, on your machine. A second run reads only what changed. To log every run as it finishes, add the opt-in hook that [`/pace-log`](skills/pace-log/SKILL.md) shows.
 
