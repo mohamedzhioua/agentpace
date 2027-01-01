@@ -372,6 +372,10 @@ class Skills(unittest.TestCase):
                 self.assertIn("not even to set it against the human part", text)
                 # Said openly, both halves: a scan read the old ban as hiding a limit.
                 self.assertIn("Tell the user plainly what the range leaves open", text)
+                # The two slips of the 0.20 smoke run: a paraphrased line, and a mixed-up warning.
+                self.assertIn("with `--record`, the `recorded forecast <id> in <path>` line", text)
+                self.assertIn("giving the id in your own words does not replace it", text)
+                self.assertIn("Copy each line from its own line of the output", text)
                 self.assertIn("Say the other half with it", text)
                 self.assertIn('"not included" alone is only half true', text)
                 self.assertNotIn("Never say the human part", text)
