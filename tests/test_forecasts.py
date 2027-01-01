@@ -257,12 +257,14 @@ class RecordCommand(unittest.TestCase):
         self.assertEqual(err, "")
         lines = out.splitlines()
         self.assertTrue(lines[0].startswith("Plan total on the session clock: P50 "))
+        # PLAN names no model, so line M1 of the ruling for 0.20 comes first, under the total.
+        self.assertTrue(lines[1].startswith("Model: none named"))
         self.assertEqual(
-            lines[1], 'Quoted: "3 weeks" (calendar time, as quoted; unverified, not converted)'
+            lines[2], 'Quoted: "3 weeks" (calendar time, as quoted; unverified, not converted)'
         )
-        self.assertEqual(lines[2], "Idle cap: not recorded (--data rows).")
-        self.assertEqual(lines[3], render.CLOCK_NOTE)
-        self.assertTrue(lines[4].startswith("Human part"))
+        self.assertEqual(lines[3], "Idle cap: not recorded (--data rows).")
+        self.assertEqual(lines[4], render.CLOCK_NOTE)
+        self.assertTrue(lines[5].startswith("Human part"))
         self.assertFalse(paths.forecasts_file().exists())
         self.assertEqual(list(self.root.rglob("forecasts.jsonl")), [])
 
@@ -270,8 +272,9 @@ class RecordCommand(unittest.TestCase):
         _, plain, _ = self.estimate()
         _, quoted, _ = self.estimate("--quoted", "about 3 weeks")
         lines = quoted.splitlines()
-        self.assertEqual(lines[1], render.quote_text("about 3 weeks"))
-        self.assertEqual(lines[:1] + lines[2:], plain.splitlines())
+        # PLAN names no model, so line M1 of the ruling for 0.20 comes first, under the total.
+        self.assertEqual(lines[2], render.quote_text("about 3 weeks"))
+        self.assertEqual(lines[:2] + lines[3:], plain.splitlines())
         self.assertNotIn("Quoted:", plain)
 
     def test_a_quote_leaves_the_json_unchanged(self):

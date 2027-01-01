@@ -159,6 +159,7 @@ def plan_text(
         f"Plan total on the session clock: P50 {duration(plan.p50)}, "
         f"P80 {duration(plan.p80)}, "
         f"P90 {duration(plan.p90)}",
+        *(f"Model: {line}" for line in plan.model_lines),
         *([quote_text(quoted)] if quoted is not None else []),
         *([idle_cap] if idle_cap is not None else []),
         CLOCK_NOTE,
@@ -206,7 +207,9 @@ def plan_text(
 
 
 def plan_dict(plan: PlanRange) -> dict[str, Any]:
+    """The JSON fields of a plan. The `Model:` lines are left out: they are its first warnings."""
     data = dataclasses.asdict(plan)
+    del data["model_lines"]
     data["human"] = {key: value for key, value in data["human"].items() if value is not None}
     return data
 

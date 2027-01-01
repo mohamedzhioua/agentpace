@@ -246,6 +246,9 @@ class Model:
     first_week: str
     last_week: str
     model_last_week: dict[str, str]
+    # Completed runs and their median seconds by kind x risk x model, for the warnings that name
+    # what the rows hold. Bookkeeping too: never read to compute a range.
+    cells: dict[tuple[str, str, str], tuple[int, float]]
 
     def locate(self, query: Mapping[str, str | None]) -> Located:
         """Walk down the hierarchy as far as the query and the data allow."""
@@ -468,6 +471,9 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
     for row in usable:
         if row["model"] not in latest or row["week"] > latest[row["model"]]:
             latest[row["model"]] = row["week"]
+    durations: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    for row in usable:
+        durations[(row["task_kind"], row["risk"], row["model"])].append(row["duration_s"])
     return Model(
         method=chosen,
         path=path[:depth],
@@ -482,6 +488,10 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
         first_week=min(weeks),
         last_week=max(weeks),
         model_last_week=latest,
+        cells={
+            key: (len(values), statistics.median(values))
+            for key, values in sorted(durations.items())
+        },
     )
 
 
@@ -561,6 +571,9 @@ class PlanRange:
     model_last_week: dict[str, str | None] = field(default_factory=dict)
     human: HumanPart = HumanPart()
     outcomes: OutcomeSummary = OutcomeSummary()
+    # What the text prints after `Model: `, under the total. Each sentence is also a warning,
+    # first in `warnings`, so the JSON leaves this out: it would say the same thing twice.
+    model_lines: tuple[str, ...] = ()
 
 
 def topological_order(tasks: Sequence[Task]) -> list[Task]:
@@ -632,6 +645,83 @@ def _unseen_note(model: Model, task: Task, cell: Located) -> str:
     return (
         f"cell {cell.label}: n=0. No recorded run has {has}{dropped}. {source}; interval widened "
         f"by the spread between {levels}. Recorded {levels}{under}: {listed}."
+        f"{_feature_way_out(model, task, cell)}"
+    )
+
+
+def _feature_way_out(model: Model, task: Task, cell: Located) -> str:
+    """Ingest cannot tell refactor or migration work from feature work, so the rows may hold no
+    run of either kind: say where such runs went, and how to reach them."""
+    if cell.missing != "task_kind" or task.kind not in ("refactor", "migration"):
+        return ""
+    runs = model.cells.get(("feature", "normal", str(task.model)), (0, 0.0))[0]
+    count = ""
+    if task.model is not None and runs:
+        count = f"; for {task.model} that is {runs} run{'' if runs == 1 else 's'}"
+    return (
+        f" The rows record implementation work of any kind as feature{count}. "
+        "Give the task kind feature to use them."
+    )
+
+
+def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | None:
+    """Line M1 of the ruling for 0.20: a task with no model is looked up across every model, so
+    say so, with the medians of the two largest models in the first cell where two are well
+    recorded. The range itself is not changed: that waits for a registration."""
+    from agentpace import render
+
+    if all(task.model is not None for task in tasks):
+        return None
+    line = "none named, so this mixes models."
+    for task in tasks:
+        if task.model is not None:
+            continue
+        recorded = [
+            (n, median, name)
+            for (kind, risk, name), (n, median) in model.cells.items()
+            if (kind, risk) == (task.kind, task.risk) and n >= POOL_MIN
+        ]
+        if len(recorded) < 2:
+            continue
+        largest = sorted(recorded, key=lambda cell: (-cell[0], cell[2]))[:2]
+        first, second = sorted(largest, key=lambda cell: (cell[1], cell[2]))
+        line += (
+            f" The median {task.kind} run took {render.duration(first[1])} with {first[2]} "
+            f"(n={first[0]}) and {render.duration(second[1])} with {second[2]} (n={second[0]})."
+        )
+        break
+    return f"{line} {ending}"
+
+
+ADD_MODEL = 'Add "model" to the plan.'
+PLAN_KEYS = frozenset({"agent_cap", "model", "tasks"})
+TASK_KEYS = frozenset({"id", "kind", "risk", "size", "model", "depends_on"})
+# People's own notes in a plan, never a misspelt key: they are not counted as unread.
+NOTE_KEYS = frozenset({"$schema", "name", "title", "description", "notes"})
+
+
+def unread_keys(document: Mapping[str, Any]) -> int:
+    """How many keys of a valid plan, and of its tasks, agentpace does not read. Call it after
+    `tasks_from_json`, which checks the shape. Only the count is kept: a key is plan text."""
+
+    def unread(item: Mapping[str, Any], known: frozenset[str]) -> int:
+        return sum(
+            1
+            for key in item
+            if key not in known and key not in NOTE_KEYS and not str(key).startswith("_")
+        )
+
+    return unread(document, PLAN_KEYS) + sum(unread(task, TASK_KEYS) for task in document["tasks"])
+
+
+def unread_note(keys: int) -> str:
+    """The warning for keys a plan holds that were not read, by count only."""
+    said = "1 key in this plan was not read"
+    if keys != 1:
+        said = f"{keys} keys in this plan were not read"
+    return (
+        f"{said}. A plan has agent_cap, model and tasks; a task has id, kind, risk, size, model "
+        "and depends_on."
     )
 
 
@@ -688,9 +778,11 @@ def estimate(
     draws: int = DEFAULT_DRAWS,
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
+    unread: int = 0,
 ) -> PlanRange:
-    """Simulate a plan. Every result is a range, so no single number can be misread as a promise."""
-    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human)
+    """Simulate a plan. Every result is a range, so no single number can be misread as a promise.
+    `unread` is how many keys the plan held that were not read (`unread_keys`)."""
+    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human, unread)
     return plan
 
 
@@ -701,6 +793,7 @@ def simulate(
     draws: int = DEFAULT_DRAWS,
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
+    unread: int = 0,
 ) -> tuple[PlanRange, list[float]]:
     """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
     if agent_cap < 1:
@@ -717,7 +810,11 @@ def simulate(
         )
         for task in order
     }
-    notes = _warnings(model, order, located)
+    mixed = _mixed_models(model, tasks, ADD_MODEL)
+    model_lines = () if mixed is None else (mixed,)
+    # The `Model:` sentences come first: installed skills relay warnings, not the new line.
+    notes = [*model_lines, *([unread_note(unread)] if unread else [])]
+    notes += _warnings(model, order, located)
 
     # Shared draws first, so tasks in one cell and one session really do move together.
     effects = model.session_effects
@@ -816,6 +913,7 @@ def simulate(
         warnings=tuple(notes),
         human=human or HumanPart(),
         outcomes=model.outcomes,
+        model_lines=model_lines,
         rows_first_week=model.first_week,
         rows_last_week=model.last_week,
         model_last_week={

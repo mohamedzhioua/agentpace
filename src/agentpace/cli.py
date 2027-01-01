@@ -452,6 +452,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     pull_requests = _pull_requests(args)
     document = _json_document(_plan_source(args), "plan")
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
+    unread = estimate.unread_keys(document)
     rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
     caps = clock.estimate_caps(args.data)
@@ -466,7 +467,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     if capacity is not None:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
-    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
+    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human, unread)
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
     mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
@@ -504,10 +505,10 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int]:
-    """One plan file for `compare`, refused as `estimate` refuses it, with the side named. The
-    empty list and the task graph are checked here too: `estimate.estimate` refuses them later,
-    without the side."""
+def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int, int]:
+    """One plan file for `compare`, refused as `estimate` refuses it, with the side named: its
+    tasks, its cap and how many of its keys were not read. The empty list and the task graph are
+    checked here too: `estimate.estimate` refuses them later, without the side."""
     plan = Path(name)
     if not plan.is_file():
         raise ValueError(f"plan {side}: no plan file at that path")
@@ -519,7 +520,7 @@ def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.T
         estimate.topological_order(tasks)
     except ValueError as error:
         raise ValueError(f"plan {side}: {error}") from None
-    return tasks, cap
+    return tasks, cap, estimate.unread_keys(document)
 
 
 def _same_tasks(a: Sequence[estimate.Task], b: Sequence[estimate.Task]) -> bool:
@@ -552,8 +553,8 @@ def _gap_notes(
 def cmd_compare(args: argparse.Namespace) -> int:
     """Two plans on one fit. Each side is the plan `estimate` gives on its own: the same rows,
     seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
-    tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
-    tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
+    tasks_a, cap_a, unread_a = _compare_plan("A", args.plan_a, args.use_risk)
+    tasks_b, cap_b, unread_b = _compare_plan("B", args.plan_b, args.use_risk)
     rows, seed_keys = _pool(args.data)
     caps = clock.estimate_caps(args.data)
     # The rows are shared, so the note is printed once for both sides.
@@ -562,8 +563,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(experimental, file=sys.stderr)
     model = estimate.fit(rows, args.method)
     human = _human_part(paths.turns_file())
-    plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
-    plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human, unread_a)
+    plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human, unread_b)
     mine = (
         ((), ())
         if args.data
@@ -1190,7 +1191,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _escape_unencodable() -> None:
+    """A pipe or a file on Windows gets the locale's code page, often cp1252, where a task id in
+    Chinese or with an arrow cannot be written. Print such a character as a backslash escape
+    rather than fail after the work is done."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            with suppress(OSError, ValueError):  # a closed stream: nothing will be printed anyway
+                reconfigure(errors="backslashreplace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _escape_unencodable()
     parser = build_parser()
     args, extra = parser.parse_known_args(argv)
     # `plan-hint` runs from a hook, where exit 2 would block the tool call: it ignores extra

@@ -529,7 +529,9 @@ class ExperimentalNote(unittest.TestCase):
             "Pass --data to choose the rows.\n",
         )
         self.assertNotIn("experimental", out)
-        self.assertEqual(set(json.loads(out)), {*PlanRange.__dataclass_fields__, "idle_cap"})
+        # `model_lines` is text only: in the JSON its sentences are the first warnings.
+        fields = set(PlanRange.__dataclass_fields__) - {"model_lines"}
+        self.assertEqual(set(json.loads(out)), {*fields, "idle_cap"})
 
     def test_no_note_without_experimental_rows_or_with_chosen_data(self):
         schema.write_rows(paths.local_runs(), [row(harness="claude-code", week="2026-W45")])

@@ -57,7 +57,7 @@ The plan it estimated is [examples/plan.json](examples/plan.json), where each ta
 }
 ```
 
-To estimate your own, write a plan like it and run `agentpace estimate plan.json`, or pass `-` to read it from stdin. In a plan, `depends_on` and `model` are optional, and `risk` can be left out: it defaults to the risk the rows record for the task's kind, because in the data risk is the agent's role, not a rating of the work.
+To estimate your own, write a plan like it and run `agentpace estimate plan.json`, or pass `-` to read it from stdin. In a plan, `depends_on` and `model` are optional. A task with no `model` is looked up across the runs of every model, so its range mixes models, and a `Model:` line under the total says so. `risk` can be left out: it defaults to the risk the rows record for the task's kind, because in the data risk is the agent's role, not a rating of the work.
 
 ### Reading the output
 

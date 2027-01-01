@@ -7,6 +7,10 @@ from agentpace import estimate as est
 from agentpace.estimate import Task, fit
 from tests.synthetic import dataset, row
 
+# Line M1 of the ruling for 0.20, as a task with no model gets it when no cell holds two models
+# with 30 or more completed runs.
+MIXED = 'none named, so this mixes models. Add "model" to the plan.'
+
 
 def plain_rows(n, duration, **overrides):
     return [row(duration_s=duration, offset_s=i, batch=f"{i:012x}", **overrides) for i in range(n)]
@@ -295,7 +299,8 @@ class Plans(unittest.TestCase):
 
     def test_duplicate_cell_warnings_collapse(self):
         tasks = [Task(str(i), "migration", risk="high") for i in range(5)]
-        self.assertEqual(len(self.plan(tasks).warnings), 1)
+        cells = [note for note in self.plan(tasks).warnings if note.startswith("cell ")]
+        self.assertEqual(len(cells), 1)
 
     def test_no_sessions_means_serial_with_a_warning(self):
         model = fit(plain_rows(40, 60))
@@ -509,7 +514,9 @@ class WarningWording(unittest.TestCase):
                 "cell refactor: n=0. No recorded run has kind refactor, so risk normal and model "
                 "claude-opus-5-5 were not used. Mean and residuals from all (n=485); interval "
                 "widened by the spread between kinds. Recorded kinds: feature (182), "
-                "review (180), docs (120), migration (3).",
+                "review (180), docs (120), migration (3). The rows record implementation work "
+                "of any kind as feature; for claude-opus-5-5 that is 180 runs. Give the task "
+                "kind feature to use them.",
             ),
         )
 
@@ -517,10 +524,12 @@ class WarningWording(unittest.TestCase):
         self.assertEqual(
             self.warnings(Task("a", "refactor")),
             (
+                MIXED,
                 "cell refactor: n=0. No recorded run has kind refactor, so risk normal was not "
                 "used. Mean and residuals from all (n=485); interval widened by the spread "
                 "between kinds. Recorded kinds: feature (182), review (180), docs (120), "
-                "migration (3).",
+                "migration (3). The rows record implementation work of any kind as feature. "
+                "Give the task kind feature to use them.",
             ),
         )
 
@@ -537,6 +546,7 @@ class WarningWording(unittest.TestCase):
         self.assertEqual(
             self.warnings(Task("a", "feature", risk="high")),
             (
+                MIXED,
                 "cell feature x high: n=0. No recorded run has kind feature at risk high. Mean "
                 "and residuals from feature (n=182); interval widened by the spread between risk "
                 "levels. Recorded risk levels under feature: normal (182).",
@@ -585,11 +595,13 @@ class WarningWording(unittest.TestCase):
 
     def test_a_thin_global_cell(self):
         model = fit(plain_rows(20, 60), method="global")
-        warnings = est.estimate(model, [Task("a", "feature")], 1, draws=200).warnings
+        task = Task("a", "feature", model=self.OPUS)
+        warnings = est.estimate(model, [task], 1, draws=200).warnings
         self.assertEqual(
             warnings[0], "cell all: n=20, effective n=20.0, below 30. Interval widened."
         )
-        self.assertEqual(self.warnings(Task("a", "refactor"), fit(self.rows(), "global")), ())
+        task = Task("a", "refactor", model=self.OPUS)
+        self.assertEqual(self.warnings(task, fit(self.rows(), "global")), ())
 
     def test_a_seen_cell_records_no_missing_level(self):
         cell = self.shrunk.locate({"task_kind": "feature", "risk": "normal", "model": self.OPUS})
