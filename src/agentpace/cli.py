@@ -23,6 +23,7 @@ from agentpace import (
     estimate,
     forecasts,
     ingest,
+    model_line,
     own,
     paths,
     prs,
@@ -466,12 +467,17 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     human = _human_part(Path(args.turns) if args.turns else paths.turns_file())
     if capacity is not None:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
+    # Short names and the nearest recorded version, at the plan boundary only (ruling for 0.20).
+    reading = model_line.read(model, tasks)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
-    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human, unread)
+    plan, totals = estimate.simulate(
+        model, tasks, cap, args.draws, args.seed, human, unread, reading
+    )
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
-    mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
-    token_part = _token_part(rows, tasks, args) if args.tokens else None
+    # Both they and the tokens are of the cells the durations were looked up in.
+    mine = () if args.data or args.example else own.beside(reading.used, rows, seed_keys)
+    token_part = _token_part(rows, reading.used, args) if args.tokens else None
     if args.json:
         output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
         print(output if pull_requests is None else render.with_prs(output, pull_requests))
@@ -563,17 +569,22 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(experimental, file=sys.stderr)
     model = estimate.fit(rows, args.method)
     human = _human_part(paths.turns_file())
-    plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human, unread_a)
-    plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human, unread_b)
+    read_a, read_b = model_line.read(model, tasks_a), model_line.read(model, tasks_b)
+    plan_a = estimate.estimate(
+        model, tasks_a, cap_a, args.draws, args.seed, human, unread_a, read_a
+    )
+    plan_b = estimate.estimate(
+        model, tasks_b, cap_b, args.draws, args.seed, human, unread_b, read_b
+    )
     mine = (
         ((), ())
         if args.data
-        else (own.beside(tasks_a, rows, seed_keys), own.beside(tasks_b, rows, seed_keys))
+        else (own.beside(read_a.used, rows, seed_keys), own.beside(read_b.used, rows, seed_keys))
     )
     if args.json:
         print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
-    notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
+    notes = _gap_notes(model, (read_a.tasks, read_b.tasks), (plan_a, plan_b))
     print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes, mine))
     return 0
 

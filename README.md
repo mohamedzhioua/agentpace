@@ -20,6 +20,7 @@ uvx agentpace estimate --example
 ```text
 <!-- claim:example_output -->
 Plan total on the session clock: P50 1.7 h, P80 3.8 h, P90 5.9 h
+Model: claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
@@ -37,6 +38,7 @@ Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), 
 Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
 
 Warnings:
+  - claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
   - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
 <!-- /claim -->
 ```

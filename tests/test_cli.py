@@ -408,7 +408,8 @@ class ClockWording(unittest.TestCase):
             contextlib.redirect_stdout(out),
         ):
             self.assertEqual(cli.main(["estimate", "--example", "--draws", "200"]), 0)
-        lines = out.getvalue().splitlines()
+        # A `Model:` line, when the example has one, sits between the total and the clock note.
+        lines = [line for line in out.getvalue().splitlines() if not line.startswith("Model: ")]
         self.assertTrue(lines[0].startswith("Plan total on the session clock: P50 "))
         self.assertEqual(lines[1], render.CLOCK_NOTE)
         self.assertTrue(lines[2].startswith("Human part"))

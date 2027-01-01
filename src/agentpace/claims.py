@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from agentpace import estimate as est
-from agentpace import render
+from agentpace import model_line, render
 from agentpace.report import ci
 from agentpace.schema import Row
 
@@ -147,7 +147,9 @@ def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | N
     if plan_path is None or not plan_path.exists():
         return ""
     tasks, cap = est.tasks_from_json(json.loads(plan_path.read_text(encoding="utf-8")))
-    return "\n" + render.plan_text(est.estimate(est.fit(rows), tasks, cap), quoted) + "\n"
+    model = est.fit(rows)
+    plan = est.estimate(model, tasks, cap, reading=model_line.read(model, tasks))
+    return "\n" + render.plan_text(plan, quoted) + "\n"
 
 
 def values(

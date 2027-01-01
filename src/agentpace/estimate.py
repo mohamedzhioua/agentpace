@@ -36,10 +36,13 @@ import statistics
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agentpace import classify
 from agentpace.schema import Row
+
+if TYPE_CHECKING:
+    from agentpace.model_line import Reading
 
 QUANTILES = (0.5, 0.8, 0.9)
 POOL_MIN = 30  # cells below this effective size are pooled, widened and warned about
@@ -520,6 +523,10 @@ class TaskRange:
     n: int
     n_eff: float
     criticality: float
+    # The model the plan asked for, as read, and the one whose cell was used: another version of
+    # its line when the asked one has no run there (ruling for 0.20, point 1). None for no model.
+    model_asked: str | None = None
+    model_used: str | None = None
 
 
 @dataclass(frozen=True)
@@ -664,18 +671,13 @@ def _feature_way_out(model: Model, task: Task, cell: Located) -> str:
     )
 
 
-def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | None:
-    """Line M1 of the ruling for 0.20: a task with no model is looked up across every model, so
-    say so, with the medians of the two largest models in the first cell where two are well
-    recorded. The range itself is not changed: that waits for a registration."""
+def two_models(model: Model, tasks: Sequence[Task]) -> str:
+    """The medians of the two models with the most completed runs in the first task's kind x risk
+    cell that holds two with `POOL_MIN` or more, the shorter first; empty when no task has one.
+    Lines M1 and M3 of the ruling for 0.20 end with it. Reads `Model.cells` only."""
     from agentpace import render
 
-    if all(task.model is not None for task in tasks):
-        return None
-    line = "none named, so this mixes models."
     for task in tasks:
-        if task.model is not None:
-            continue
         recorded = [
             (n, median, name)
             for (kind, risk, name), (n, median) in model.cells.items()
@@ -685,12 +687,21 @@ def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | Non
             continue
         largest = sorted(recorded, key=lambda cell: (-cell[0], cell[2]))[:2]
         first, second = sorted(largest, key=lambda cell: (cell[1], cell[2]))
-        line += (
+        return (
             f" The median {task.kind} run took {render.duration(first[1])} with {first[2]} "
             f"(n={first[0]}) and {render.duration(second[1])} with {second[2]} (n={second[0]})."
         )
-        break
-    return f"{line} {ending}"
+    return ""
+
+
+def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | None:
+    """Line M1 of the ruling for 0.20: a task with no model is looked up across every model, so
+    say so, with the medians of the two largest models in the first cell where two are well
+    recorded. The range itself is not changed: that waits for a registration."""
+    unnamed = [task for task in tasks if task.model is None]
+    if not unnamed:
+        return None
+    return f"none named, so this mixes models.{two_models(model, unnamed)} {ending}"
 
 
 ADD_MODEL = 'Add "model" to the plan.'
@@ -725,7 +736,14 @@ def unread_note(keys: int) -> str:
     )
 
 
-def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located]) -> list[str]:
+def _warnings(
+    model: Model,
+    tasks: Sequence[Task],
+    located: Mapping[str, Located],
+    named: Sequence[Task] | None = None,
+) -> list[str]:
+    """The notes on each cell the tasks were looked up in, then on what the plan wrote. `named`
+    are the tasks with the models the plan asked for, when `tasks` were looked up under others."""
     notes: list[str] = []
     seen: set[str] = set()
     for task in tasks:
@@ -762,7 +780,7 @@ def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located
             "everything else normal), not how hard or how reversible the work is, so each took "
             "the risk recorded for its kind. Pass --use-risk to look the values up as written."
         )
-    families = [f"{task.id} ({task.model})" for task in tasks if task.model_as_family]
+    families = [f"{task.id} ({task.model})" for task in named or tasks if task.model_as_family]
     if families:
         notes.append(
             f"model read as its public family for {', '.join(families)}: rows store the family, "
@@ -779,10 +797,12 @@ def estimate(
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
     unread: int = 0,
+    reading: Reading | None = None,
 ) -> PlanRange:
     """Simulate a plan. Every result is a range, so no single number can be misread as a promise.
-    `unread` is how many keys the plan held that were not read (`unread_keys`)."""
-    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human, unread)
+    `unread` is how many keys the plan held that were not read (`unread_keys`). `reading`, from
+    `model_line.read` at the plan boundary, gives the models the tasks are looked up under."""
+    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human, unread, reading)
     return plan
 
 
@@ -794,15 +814,21 @@ def simulate(
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
     unread: int = 0,
+    reading: Reading | None = None,
 ) -> tuple[PlanRange, list[float]]:
     """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
+    if reading is not None:
+        if [task.id for task in reading.tasks] != [task.id for task in tasks]:
+            raise ValueError("the reading is of another plan")
+        tasks = reading.tasks
+    used = {task.id: task for task in (tasks if reading is None else reading.used)}
     if agent_cap < 1:
         raise ValueError("agent_cap must be at least 1")
     if not tasks:
         raise ValueError("a plan needs at least one task")
     if draws < 100:
         raise ValueError("draws must be at least 100")
-    order = topological_order(tasks)
+    order = [used[task.id] for task in topological_order(tasks)]
     rng = random.Random(seed)
     located = {
         task.id: model.locate(
@@ -811,10 +837,11 @@ def simulate(
         for task in order
     }
     mixed = _mixed_models(model, tasks, ADD_MODEL)
-    model_lines = () if mixed is None else (mixed,)
+    model_lines = (*([] if mixed is None else [mixed]), *(reading.lines if reading else ()))
     # The `Model:` sentences come first: installed skills relay warnings, not the new line.
     notes = [*model_lines, *([unread_note(unread)] if unread else [])]
-    notes += _warnings(model, order, located)
+    asked = {task.id: task for task in tasks}
+    notes += _warnings(model, order, located, [asked[task.id] for task in order])
 
     # Shared draws first, so tasks in one cell and one session really do move together.
     effects = model.session_effects
@@ -889,6 +916,8 @@ def simulate(
                 n=cell.n,
                 n_eff=cell.n_eff,
                 criticality=critical[task.id] / draws,
+                model_asked=task.model,
+                model_used=used[task.id].model,
             )
         )
     path, path_count = max(paths.items(), key=lambda item: (item[1], item[0]))
