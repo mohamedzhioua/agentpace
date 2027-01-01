@@ -7,6 +7,8 @@ import itertools
 import json
 import os
 import random
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -231,6 +233,23 @@ class CapOnTheCommandLine(Temp):
             self.assertNotIn(sentence, table)
         self.assertEqual(table.splitlines()[-1], render.SCENARIO_NOTE)
 
+    def test_compare_names_the_cap_each_side_s_parallelism_was_learned_at(self):
+        """Side A's figure and sessions are cap 2's: the line says so, beside its agent_cap 3."""
+        a = self.write({"agent_cap": 3, "model": OPUS, "tasks": EXAMPLE}, "a.json")
+        b = self.write({"agent_cap": 2, "model": OPUS, "tasks": EXAMPLE}, "b.json")
+        lines = self.output("compare", a, b).splitlines()
+        side_a, side_b = (line for line in lines if line.startswith("agent_cap ") and ":" in line)
+        self.assertTrue(side_a.startswith("agent_cap 3, cap 2 used: effective parallelism "))
+        self.assertTrue(side_b.startswith("agent_cap 2: effective parallelism "))
+        self.assertEqual(side_a.split(": ", 1)[1], side_b.split(": ", 1)[1])
+
+    def test_compare_of_a_plan_of_one_task_prints_no_parallelism_figure(self):
+        a = self.write({"agent_cap": 3, "model": OPUS, "tasks": EXAMPLE[:1]}, "a.json")
+        b = self.write({"agent_cap": 2, "model": OPUS, "tasks": EXAMPLE}, "b.json")
+        lines = self.output("compare", a, b).splitlines()
+        self.assertIn(f"agent_cap 3: {render.ONE_TASK}", lines)
+        self.assertFalse(any(line.startswith("agent_cap 3: effective") for line in lines))
+
 
 def without_the_four(full, tasks):
     """The full text without the task table, the parallelism line, the method and the runs that
@@ -373,6 +392,33 @@ class Documents(unittest.TestCase):
         workflow = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("agentpace estimate --example --short >", workflow)
         self.assertIn("claim:example_output_short", workflow)
+
+    def test_the_release_check_follows_ci(self):
+        """docs/releasing.md runs the short example and compares it with the README's own claim,
+        as CI does: its one-liner, run as written, passes on what the command prints."""
+        steps = (REPO / "docs" / "releasing.md").read_text(encoding="utf-8")
+        self.assertIn('agentpace" estimate --example --short > example.txt', steps)
+        check = next(
+            line
+            for line in steps.splitlines()
+            if line.startswith("python -I -c ") and "claim:" in line
+        )
+        script = check[len('python -I -c "') : check.rindex('" README.md example.txt')]
+        out = io.StringIO()
+        with (
+            tempfile.TemporaryDirectory() as home,
+            mock.patch.dict(os.environ, {"AGENTPACE_HOME": home}),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(cli.main(["estimate", "--example", "--short"]), 0)
+            example = Path(home) / "example.txt"
+            example.write_text(out.getvalue(), encoding="utf-8")
+            done = subprocess.run(
+                [sys.executable, "-I", "-c", script, str(REPO / "README.md"), str(example)],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
 
     def test_claims_checks_the_command_reference(self):
         default = cli.build_parser().parse_args(["claims"]).files

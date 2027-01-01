@@ -61,12 +61,12 @@ python -m venv "$scratch/venv"
 "$scratch/venv/bin/python" -m pip install --no-cache-dir agentpace==X.Y.Z   # Scripts/python.exe on Windows
 cd "$scratch"
 "$scratch/venv/bin/agentpace" --version                                     # agentpace X.Y.Z
-PYTHONPATH= AGENTPACE_HOME="$scratch/home" "$scratch/venv/bin/agentpace" estimate --example > example.txt
+PYTHONPATH= AGENTPACE_HOME="$scratch/home" "$scratch/venv/bin/agentpace" estimate --example --short > example.txt
 git -C <repo> show vX.Y.Z:README.md > README.md
-python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output -->\n(.*?)<!-- /claim -->', open(sys.argv[1], encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[2], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the --example output differs from the README')" README.md example.txt
+python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output_short -->\n(.*?)<!-- /claim -->', open(sys.argv[1], encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[2], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the --example --short output differs from the README')" README.md example.txt
 ```
 
-The last command exits 0 only when the installed `estimate --example` output equals the README's `example_output` block at that tag, compared the same way as CI's "The built package runs the README example" step (surrounding whitespace stripped). If it fails, change nothing in the README; fix the cause and release a new patch version.
+The last command exits 0 only when the installed `estimate --example --short` output equals the README's `example_output_short` block at that tag, compared the same way as CI's "The built package runs the README example" step (surrounding whitespace stripped). If it fails, change nothing in the README; fix the cause and release a new patch version.
 
 ## 5. After the upload: the switch
 

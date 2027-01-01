@@ -19,7 +19,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from agentpace import ingest
-from agentpace.estimate import Model, Task, two_models
+from agentpace.estimate import Model, Task, cell_name, two_models
 
 Version = tuple[int, ...]
 
@@ -141,7 +141,9 @@ class Reading:
 
 
 def _kinds(tasks: Sequence[Task]) -> str:
-    return ", ".join(dict.fromkeys(task.kind for task in tasks))
+    """The cells the tasks were looked up in, in plan order, each once: the kind, with its risk
+    when that is not the kind's own."""
+    return ", ".join(dict.fromkeys(cell_name(task) for task in tasks))
 
 
 def _no_version(written: str, name: str) -> str:

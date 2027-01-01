@@ -685,9 +685,10 @@ def _and(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-def _unseen_note(model: Model, task: Task, cell: Located) -> str:
+def _unseen_note(model: Model, task: Task, cell: Located, models: Sequence[str | None] = ()) -> str:
     """Say which level had no recorded run, what the task supplied below it, and what the range
-    leaned on instead. Reads the fitted nodes only: no draw, no counterfactual cell."""
+    leaned on instead. `models` are those of every task the note stands for, `task` first. Reads
+    the fitted nodes only: no draw, no counterfactual cell."""
     assert cell.missing is not None
     query = {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
     depth = model.path.index(cell.missing) + 1
@@ -716,23 +717,35 @@ def _unseen_note(model: Model, task: Task, cell: Located) -> str:
     return (
         f"cell {cell.label}: n=0. No recorded run has {has}{dropped}. {source}; interval widened "
         f"by the spread between {levels}. Recorded {levels}{under}: {listed}."
-        f"{_feature_way_out(model, task, cell)}"
+        f"{_feature_way_out(model, task, cell, models or (task.model,))}"
     )
 
 
-def _feature_way_out(model: Model, task: Task, cell: Located) -> str:
+def _feature_way_out(model: Model, task: Task, cell: Located, models: Sequence[str | None]) -> str:
     """Ingest cannot tell refactor or migration work from feature work, so the rows may hold no
-    run of either kind: say where such runs went, and how to reach them."""
+    run of either kind: say where such runs went, and how to reach them, with the count for each
+    of `models`, the models of the tasks that share the note, in plan order."""
     if cell.missing != "task_kind" or task.kind not in ("refactor", "migration"):
         return ""
-    runs = model.cells.get(("feature", "normal", str(task.model)), (0, 0.0))[0]
-    count = ""
-    if task.model is not None and runs:
-        count = f"; for {task.model} that is {runs} run{'' if runs == 1 else 's'}"
+    counts = []
+    for name in dict.fromkeys(name for name in models if name is not None):
+        runs = model.cells.get(("feature", "normal", name), (0, 0.0))[0]
+        if runs:
+            counts.append(f"for {name} that is {runs} run{'' if runs == 1 else 's'}")
+    count = f"; {_and(counts)}" if counts else ""
     return (
         f" The rows record implementation work of any kind as feature{count}. "
         "Give the task kind feature to use them."
     )
+
+
+def cell_name(task: Task) -> str:
+    """The kind x risk cell a task was looked up in, as the `Model:` line names it: the kind alone
+    when the risk is its kind's own, else both, so a task at another risk is not read as its kind's
+    default cell."""
+    if task.risk == classify.kind_default_risk(task.kind):
+        return task.kind
+    return f"{task.kind} x {task.risk}"
 
 
 def two_models(model: Model, tasks: Sequence[Task]) -> str:
@@ -752,8 +765,9 @@ def two_models(model: Model, tasks: Sequence[Task]) -> str:
         largest = sorted(recorded, key=lambda cell: (-cell[0], cell[2]))[:2]
         first, second = sorted(largest, key=lambda cell: (cell[1], cell[2]))
         return (
-            f" The median {task.kind} run took {render.duration(first[1])} with {first[2]} "
-            f"(n={first[0]}) and {render.duration(second[1])} with {second[2]} (n={second[0]})."
+            f" The median {cell_name(task)} run took {render.duration(first[1])} with "
+            f"{first[2]} (n={first[0]}) and {render.duration(second[1])} with {second[2]} "
+            f"(n={second[0]})."
         )
     return ""
 
@@ -819,7 +833,8 @@ def _warnings(
                 f"cell {cell.label}: n={cell.n}, effective n={cell.n_eff:.1f}, below {POOL_MIN}."
             )
             if cell.missing is not None:
-                notes.append(_unseen_note(model, task, cell))
+                sharing = [other.model for other in tasks if located[other.id].label == cell.label]
+                notes.append(_unseen_note(model, task, cell, sharing))
             elif cell.label == "all":
                 notes.append(f"{below} Interval widened.")
             else:

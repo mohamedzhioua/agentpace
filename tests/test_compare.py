@@ -223,7 +223,8 @@ class Compare(unittest.TestCase):
         side = json.loads(standalone)
         self.assertEqual(
             table[7],
-            f"agent_cap 4: effective parallelism {side['effective_parallelism']:.2f}, "
+            # The plan can run at most 2 tasks at once: the figure is cap 2's, and says so.
+            f"agent_cap 4, cap 2 used: effective parallelism {side['effective_parallelism']:.2f}, "
             f"from {side['parallelism_sessions']} sessions",
         )
         self.assertTrue(table[6].startswith("agent_cap 1: effective parallelism "))
@@ -331,7 +332,7 @@ class Compare(unittest.TestCase):
             table[6:8],
             [
                 "agent_cap 1: effective parallelism not learned yet, from 0 sessions",
-                "agent_cap 3: effective parallelism not learned yet, from 0 sessions",
+                "agent_cap 3, cap 2 used: effective parallelism not learned yet, from 0 sessions",
             ],
         )
         self.assert_no_gap_sentence(out)

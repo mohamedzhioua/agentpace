@@ -224,6 +224,33 @@ class Lines(unittest.TestCase):
             f"one, so this mixes models. {MEDIANS}",
         )
 
+    def test_a_task_at_another_risk_than_its_kind_s_is_named_by_its_cell(self):
+        """gpt-6.1-sol has runs in other x normal, none in other x low: M3 names the cell, not the
+        kind it has runs in. A task at its kind's own risk keeps the plain kind."""
+        plan = self.plan([task("o", "other", "gpt-6.1-sol", risk="low")])
+        self.assertEqual(
+            plan.model_lines,
+            (
+                "gpt-6.1-sol has no recorded run for other x low, and no other version of its "
+                "line has one, so this mixes models. Its recorded runs are under: "
+                "other x normal (35), review x low (4).",
+            ),
+        )
+        model = est.fit([*rows(), *cell_rows("claude-opus-5-3", "other", "low", 3, 90, 0xA00)])
+        tasks = [task("o", "other", OPUS, risk="low"), task("d", "docs", OPUS)]
+        plan = est.estimate(
+            model, tasks, 2, draws=200, seed=1, reading=model_line.read(model, tasks)
+        )
+        self.assertEqual(
+            plan.model_lines,
+            (
+                "claude-opus-5-5 has no recorded run for other x low, docs. For these, this is "
+                "the range of claude-opus-5-3, the version before it, not a forecast for "
+                "claude-opus-5-5.",
+            ),
+        )
+        self.assertEqual(plan.tasks[0].cell, "other x low x claude-opus-5-3")
+
     def test_m4_then_the_lines_of_the_model_it_is_read_as(self):
         plan = self.plan([task("a", "feature", "opus"), task("d", "docs", "opus")])
         self.assertEqual(plan.model_lines[0], M4)

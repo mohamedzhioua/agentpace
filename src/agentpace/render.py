@@ -507,11 +507,18 @@ def larger_cap_note(a: PlanRange, b: PlanRange) -> str | None:
 
 
 def parallelism_line(plan: PlanRange) -> str:
-    """What one side's parallelism was learned from."""
+    """What one side's parallelism was learned from, at the cap its total used: never the written
+    `agent_cap` beside another cap's sessions (ruling for 0.20, point 3). A plan of one task used
+    none, so its line says what `parallelism_text` says."""
+    side = f"agent_cap {plan.agent_cap}"
+    if plan.one_task:
+        return f"{side}: {ONE_TASK}"
+    if plan.cap_used < plan.agent_cap:
+        side += f", cap {plan.cap_used} used"
     if plan.effective_parallelism is None:
-        return f"agent_cap {plan.agent_cap}: effective parallelism not learned yet, from 0 sessions"
+        return f"{side}: effective parallelism not learned yet, from 0 sessions"
     return (
-        f"agent_cap {plan.agent_cap}: effective parallelism {plan.effective_parallelism:.2f}, "
+        f"{side}: effective parallelism {plan.effective_parallelism:.2f}, "
         f"from {count(plan.parallelism_sessions, 'session')}"
     )
 

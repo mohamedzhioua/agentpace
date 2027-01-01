@@ -95,6 +95,22 @@ class MixedModels(unittest.TestCase):
             'Add "model" to the plan.',
         )
 
+    def test_a_task_at_another_risk_than_its_kind_s_names_the_cell(self):
+        """The medians are those of the task's kind x risk cell, so the sentence names both."""
+        model = estimate.fit(
+            [
+                *rows(),
+                *cell_rows(OPUS, "other", "low", 30, 600, 0x700),
+                *cell_rows(SONNET, "other", "low", 30, 45, 0x800),
+            ]
+        )
+        self.assertEqual(
+            warnings(model, [estimate.Task("o", "other", risk="low")])[0],
+            "none named, so this mixes models. The median other x low run took 45 s with "
+            "claude-sonnet-5-5 (n=30) and 10 min with claude-opus-5-5 (n=30). "
+            'Add "model" to the plan.',
+        )
+
     def test_thirty_runs_are_enough(self):
         model = estimate.fit(rows(sonnet=30, haiku=29))
         first = warnings(model, [estimate.Task("a", "feature")])[0]
@@ -264,6 +280,23 @@ class FeatureWayOut(unittest.TestCase):
                 "claude-opus-5-5 that is 40 runs. Give the task kind feature to use them."
             ),
             note,
+        )
+
+    def test_tasks_that_share_the_note_each_get_their_model_s_count(self):
+        tasks = [
+            estimate.Task("a", "refactor", model=OPUS),
+            estimate.Task("b", "refactor", model=SONNET),
+            estimate.Task("c", "refactor", model=OPUS),
+            estimate.Task("d", "refactor"),
+        ]
+        notes = [note for note in warnings(self.model, tasks) if note.startswith("cell ")]
+        self.assertEqual(len(notes), 1)
+        self.assertTrue(
+            notes[0].endswith(
+                "as feature; for claude-opus-5-5 that is 40 runs and for claude-sonnet-5-5 that "
+                "is 50 runs. Give the task kind feature to use them."
+            ),
+            notes[0],
         )
 
     def test_one_run(self):
