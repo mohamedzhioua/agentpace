@@ -2,6 +2,40 @@
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+The five points of the ruling for the 0.20 round (DESIGN section 11), three smaller items, and the repairs from the round's review. Like 0.19.0, this release carries many items in one version.
+
+### Changed
+
+- **A model with no run in its cell takes the nearest version of its line.** When a task's kind x risk x model cell has no completed run, `estimate`, `compare` and `--tokens` look the task up under the nearest earlier recorded version of the same line with a run in that kind x risk, else the nearest later one. `claude-opus-5-5` is line `claude-opus`, version 5.5. With one completed run of the asked model in the cell, that task is looked up as in 0.19.3. The rule sits at the plan boundary, like plan risk (0.12.0) and the model family (0.19.0): `fit`, `locate` and the backtest are unchanged. It is registered as `model-line-v1` in `experiments/model_line/PROTOCOL.md`, is scored on weeks from 2027-W01 only, and is withdrawn if it loses there.
+- **A `Model:` line under the total** says when the range is not simply from the model as written: another version stands in, the plan names no model, or a name gave no version. It sits above `Quoted:`. The same sentence is the first warning, in the text and in `--json`, because installed copies of the skills relay every warning. Four forms:
+  - no model: `Model: none named, so this mixes models.`, then the medians of the two most recorded models in the first such cell, then `Add "model" to the plan.` (`Add --model.` with `--tasks`). The range is not changed.
+  - another version: `Model: claude-opus-5-6 has no recorded run for feature, bugfix, review. For these, this is the range of claude-opus-5-5, the version before it, not a forecast for claude-opus-5-6.`
+  - no version of the line has a run: it says the range mixes models, gives the same medians, and names the model's three largest recorded cells when it has any.
+  - a name with no version: `Model: "opus" names no version, so it is read as claude-opus-5-5, the newest recorded version of that line.`
+- **Short model names.** Case, spaces, dots, underscores and hyphens are ignored, and `claude-` may be left out: `Opus 5.5` and `opus-5-5` are `claude-opus-5-5`. This is read against the models the rows record, at the plan boundary, not in `ingest`.
+- **`agent_cap` counts only as far as the plan can use it.** The cap used is the smaller of `agent_cap` and the most tasks the plan can run at once. The parallelism line then reads `Effective parallelism at cap 2 (agent_cap is 3, but this plan can run at most 2 tasks at once): ...`. A plan of one task totals its task row, and prints `One task, so the plan total is its task row.` in place of the parallelism line. `compare` names the cap used on each side, `agent_cap 3, cap 2 used: effective parallelism ...`, and reads it for its sentences. This passed its gate: `tests/test_frozen_method.py` passes untouched and `backtest --check` passes with no regenerated file.
+- **The README opens with `uvx agentpace estimate --example --short`**, with its own claim, `example_output_short`. The full example moved to `docs/cli.md`, section "The full example", which `claims` now checks by default. CI's check of the built package and the release check in `docs/releasing.md` compare the short form.
+- **`--s` and `--m` are now ambiguous** and exit 2, because of `--short` and `--model`. They meant `--seed` and `--method`.
+- **Numbers that moved,** all from the cap rule, on the same rows. The example estimate: total P50 1.7 h to 1.8 h, P80 3.8 h to 3.9 h, P90 unchanged at 5.9 h. Its parallelism, at cap 3 0.94 from 51 sessions with throughput setting the total in 75% of simulations, is now at cap 2, 0.91 from 39 sessions, 91%. It also gains a `Model:` line and a first warning for `docs`, which `claude-opus-5-5` has no run for. The quoted example: P50 3.4 h to 3.5 h, P80 7.2 h to 7.4 h, P90 11.0 h to 11.1 h; cap 3, 0.94 from 51 sessions, 77% to cap 2, 0.91 from 39 sessions, 92%. The task rows, the critical paths and every other claim are unchanged.
+- **Documentation.** `docs/cli.md` documents the new flags, lines, keys and refusals, and says that the three `compare` tables from 0.18.0 now give equal totals, because `examples/plan.json` can run at most 2 tasks at once. DESIGN section 5 describes the new rules at the plan boundary, section 6 gives the counts behind the nearest-version node, and section 11 records what shipped.
+- **The skills** relay the `Model:` line as printed, may use `--tasks` for a short chain of tasks, and may give a task the kind `feature` when a warning itself says to. Their frontmatter is unchanged.
+
+### Added
+
+- **`estimate --tasks "feature, feature, review"`**, a plan without a file. The kinds are split at commas and run one after another at `agent_cap` 1, with ids `feature`, `feature-2`, `review`. `--model` is read as the plan's `model`. The output equals that plan from a file, plus a last line: `Tasks from --tasks run one after another. For tasks side by side, write a plan file.` Refused with exit 2: a word that is not a task kind (`agentpace: "bug" is not a task kind. Kinds: ...`), none or more than one of a plan file, `--example` and `--tasks` (`agentpace: give one of a plan file, --example or --tasks.`, which replaces two older messages), and `--model` without `--tasks`. `-` for stdin still works.
+- **`estimate --short`** leaves out the task table, the parallelism line, `Method:` and `Not completed`, and ends with a line that says so. The default output still prints every line. `--json` ignores it. `compare` has neither `--short` nor `--tasks`.
+- **`--json` keys.** `agent_cap_used`, after `agent_cap`, and per task `model_asked` and `model_used`.
+- **A warning counts the keys of a plan that were not read,** such as `agents` or `dependsOn`, without their text: `4 keys in this plan were not read. A plan has agent_cap, model and tasks; a task has id, kind, risk, size, model and depends_on.` Keys for people's own notes (`$schema`, `name`, `title`, `description`, `notes`, and any starting with `_`) are not counted. In `estimate` and `compare`, in the text and in `--json`.
+- **The way out for `refactor` and `migration`.** When such a task has no recorded run in its kind, its warning ends: `The rows record implementation work of any kind as feature; for claude-opus-5-5 that is 502 runs. Give the task kind feature to use them.` Tasks that share the warning each get their model's count. The count is left out for a task with no model or a model with no such run.
+
+### Fixed
+
+- **A task id in any script prints on Windows.** Output to a pipe or a file there is often cp1252, and a task id in Chinese or with an arrow ended in an error. stdout and stderr now print such a character as a backslash escape.
+
+The backtest report, the site and the portable prompt's table are unchanged.
+
 ## 0.19.3 - 2026-12-19
 
 ### Fixed

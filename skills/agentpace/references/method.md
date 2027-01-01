@@ -2,9 +2,9 @@
 
 Use this page to answer questions about the method. It is not needed for a routine estimate.
 
-**A task.** The estimator finds the closest cell of past runs by kind, risk and model. A thin cell leans on broader cells, so a cell with few runs gets a wider range and a warning. Risk is the agent's role as recorded, not a rating of the work; a plan's risk is read the same way.
+**A task.** The estimator finds the closest cell of past runs by kind, risk and model. A thin cell leans on broader cells, so a cell with few runs gets a wider range and a warning. When the model named has no run in a cell, the nearest recorded version of its line stands in, and a `Model:` line says so. Risk is the agent's role as recorded, not a rating of the work; a plan's risk is read the same way.
 
-**A plan.** Each simulation draws a duration for every task, then takes the longer of two limits: the longest dependency path, and the total work divided by the throughput real sessions achieved at that agent cap. Tasks in one plan share a session effect, because they share a repo, a model and a day. Without it, the total of many tasks would come out falsely narrow.
+**A plan.** Each simulation draws a duration for every task, then takes the longer of two limits: the longest dependency path, and the total work divided by the throughput real sessions achieved at the cap used: the agent cap, or the most tasks the plan can run at once when that is fewer. A plan of one task is one run, so its total is its task row. Tasks in one plan share a session effect, because they share a repo, a model and a day. Without it, the total of many tasks would come out falsely narrow.
 
 **Why it does not add up task P80s.** The sum of P80s overstates the total, and a single critical-path sum understates it. Simulation avoids both.
 

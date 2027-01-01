@@ -47,10 +47,16 @@ uv tool install agentpace
 agentpace estimate <file>
 ```
 
+For a question about a short chain of tasks, each waiting on the one before, with one model for all or none, and no research task, you may skip the file: give the kinds in order, split at commas. `--model` is the model of every task. It runs at `agent_cap` 1 and ends with a line that says the tasks run one after another. For tasks side by side, or a research task, write the file.
+
+```text
+agentpace estimate --tasks "feature, feature, review" --model claude-opus-5-5
+```
+
 - Kinds: `feature`, `bugfix`, `refactor`, `migration`, `tests`, `docs`, `review`, `other`, as the data records them: `feature` is implementation work of any kind, `review` a read-only review, `other` anything else.
 - Risk: leave it out. In the rows it is the agent's role, not how hard or how reversible the work is, so `high` buys nothing, and the output says when a written risk was not used. The one exception is research: `other` with `risk: low`, a recorded cell.
 - Model: set `model` whenever you know which model will run the task; it is the strongest split in the data.
-- `bugfix`, `refactor` and `migration` have few or no seed runs: an estimate with them leans on broader runs, up to all runs, and says so; pass that on rather than relabel the work.
+- `bugfix`, `refactor` and `migration` have few or no seed runs: an estimate with them leans on broader runs, up to all runs, and says so; pass that on rather than relabel the work. The one exception is a warning that itself says to give the task the kind `feature`: then you may run again with `feature` for the tasks of that cell, and say that you did.
 
 ## Re-answer a human quote
 
@@ -66,12 +72,13 @@ If the user wants to see later which number held, offer the cycle under Record, 
 
 ## Report the result
 
-- Start the answer with one fenced code block, tagged `text`, holding the CLI's own lines copied character for character: the `Plan total on the session clock:` line, the `Quoted:` line as printed when there is one, the `Idle cap:` line as printed when there is one, the session-clock line and the human part line, the `Review capacity:` line as printed when there is one, and the whole `Warnings:` block, heading included, when the output has one. Nothing inside the block is reworded, shortened, merged, rounded or re-ordered; whatever you want to say about a line goes below the block. Recommend P80 for planning.
+- Start the answer with one fenced code block, tagged `text`, holding the CLI's own lines copied character for character: the `Plan total on the session clock:` line, each `Model:` line as printed when there are any, the `Quoted:` line as printed when there is one, the `Idle cap:` line as printed when there is one, the session-clock line and the human part line, the `Review capacity:` line as printed when there is one, and the whole `Warnings:` block, heading included, when the output has one. Nothing inside the block is reworded, shortened, merged, rounded or re-ordered; whatever you want to say about a line goes below the block. Recommend P80 for planning.
+- A `Model:` line says whose runs the range comes from when that is not simply the model asked: another version of it, several models mixed, or the newest version for a name that gave none. Relay it as printed. Never call such a range a forecast for the model asked, and never leave the line out because the same sentence is also a warning.
 - Pass on the session-clock line and the human part line as the CLI prints them. The first says that gaps between runs count toward the total up to the idle cap, so short waits on the user sit inside it. So below the block, name the numbers as the CLI does, "the plan total on the session clock" or "the P80 on the session clock", with the CLI's value and unit, and never as hours of agent time, active time, working time or effort. When you say what the total or its P80 covers, say what the session-clock line says: agent runs and the gaps between them, each gap up to the idle cap. Never say it is, or covers, agent time or agent work only, not even to set it against the human part. Never say the human part is "not included", "left out" or "excluded", and never tell the user to add it to the total or to count it on top: no allowance for it is added, and waits shorter than the idle cap already sit inside the session clock, so adding it would count those waits twice. If you show the per-task rows, call them agent run time, not the session clock. Unmeasured, the human part line says no allowance for review, testing, decisions and waiting between agent turns is added. Measured by `agentpace turns`, it quotes the user's own wait per human turn, from their local history. Either way, do not derive a number for it from the total, and do not multiply the per-turn wait by a guessed number of turns. If the user gives their own figure, repeat it and label it as theirs.
 - If the user states their review capacity, such as "4 PRs a day", pass it verbatim with `--review-capacity "<figure>"`, relay the `Review capacity:` line as printed, and never turn it into a timeline. Pass the figure itself, not the sentence around it, in at most 80 characters; if it does not fit, leave the flag off and repeat the user's figure as theirs beside the result.
 - When the block has an `Idle cap:` line, it says which idle cap the rows behind the range were clipped at, and whether they share one clock. Pass it on as printed; do not explain it away, and do not rename, delete or edit anything in `~/.agentpace` because of it unless the user asks. If the CLI refuses instead of answering, with one line starting `agentpace:`, relay that line as printed and stop: no range, and no retry with other flags.
-- Name the critical path and the effective parallelism.
-- Pass every warning on, as printed. One names a cell with no or few recorded runs and says what the range could not use (the kind, the risk level or the model) and where it leaned instead; one says a written risk or size was not used; one says parallelism was assumed.
+- Name the critical path and the effective parallelism. For a plan of one task, the output says instead that the plan total is its task row; pass that on. Do not pass `--short`: it leaves out lines this answer names.
+- Pass every warning on, as printed. One names a cell with no or few recorded runs and says what the range could not use (the kind, the risk level or the model) and where it leaned instead; one says a written risk or size was not used; one counts keys of the plan that were not read; one says parallelism was assumed.
 - Do not state a single number, even when pressed. If someone needs one figure to plan around, give the P80 and call it the P80.
 
 ## Record, work, score

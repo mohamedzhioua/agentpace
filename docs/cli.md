@@ -28,11 +28,13 @@ agentpace [--version] <command> [options]
 
 **stdout carries the answer, stderr carries everything else.** Results, listings and the rows `share --dry-run` previews go to stdout, so they can be piped or redirected. Progress reports, notes, warnings about the run itself and error messages go to stderr. Closing the pipe early, as `agentpace share | head` does, stops the command quietly.
 
+A character the stream cannot encode prints as a backslash escape, on stdout and on stderr. On Windows, output to a pipe or a file is often in cp1252, so a task id in Chinese or with an arrow prints as `\u6570` or `\u2192` and the command still exits 0. Before 0.20 it ended in an error.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Success. `ingest --hook` and `plan-hint` always exit 0, whatever happened. |
 | 1 | A check found a problem: `validate` found invalid rows, or `backtest --check`, `site --check` or `claims --check` found published files out of date. |
-| 2 | The command refused its input. Either the arguments are wrong (an unknown command, flag or choice; argparse prints the usage), or the input is (a missing path, a plan path that is not a file, an invalid plan, an unknown run reference, or a store whose idle cap does not allow the command). The message is one line on stderr, starting `agentpace:`. |
+| 2 | The command refused its input. Either the arguments are wrong (an unknown command, flag or choice; argparse prints the usage), or the input is (a missing path, a plan path that is not a file, an invalid plan, a word in `estimate --tasks` that is not a task kind, an unknown run reference, or a store whose idle cap does not allow the command). The message is one line on stderr, starting `agentpace:`. |
 
 Any other failure ends with a Python traceback and exit code 1. None is known; please report one in an [issue](https://github.com/mohamedzhioua/agentpace/issues).
 
@@ -162,7 +164,7 @@ stdout: `labeled <ref>: <kind>, <risk> risk`.
 ## estimate
 
 ```text
-agentpace estimate (PLAN | - | --example) [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens] [--prs FILE [--agent-branch PREFIX]... [--agent-author LOGIN]...]
+agentpace estimate (PLAN | - | --example | --tasks KINDS [--model MODEL]) [--short] [--data PATH]... [--method NAME] [--use-size] [--use-risk] [--draws N] [--seed N] [--json] [--turns FILE] [--record [--plan-name NAME] [--revises ID]] [--quoted TEXT] [--review-capacity TEXT] [--tokens] [--prs FILE [--agent-branch PREFIX]... [--agent-author LOGIN]...]
 ```
 
 Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) and for the plan (its span on the session clock).
@@ -170,7 +172,10 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | Option | Default | Meaning |
 |---|---|---|
 | `PLAN` | none | A plan file in the format below, or `-` to read it from stdin. |
-| `--example` | off | Estimate the example plan that ships with agentpace. Not together with a plan. |
+| `--example` | off | Estimate the example plan that ships with agentpace. |
+| `--tasks KINDS` | none | A plan without a file: task kinds split at commas, such as `"feature, feature, review"`. See [A plan from `--tasks`](#a-plan-from---tasks). |
+| `--model MODEL` | none | With `--tasks` only: the model of every task, read as a plan's `model`. |
+| `--short` | off | Leave four things out of the text: the task table, the `Effective parallelism` line (or the one-task line), the `Method:` line and the `Not completed` line. See [The short form](#the-short-form---short). `--json` ignores it. |
 | `--data PATH` | the seed data plus `~/.agentpace/runs.jsonl` if it exists | A rows file or folder. Repeatable. When given, only these rows are used. |
 | `--method` | `shrunk` | One of `global`, `kind`, `backoff`, `shrunk`, `weighted`. The default is the backtest's pre-registered winner. |
 | `--use-size` | off | Use `size`. An oracle track, because stored size is measured after a run. |
@@ -189,7 +194,9 @@ Simulates a plan of tasks and prints P50, P80 and P90 per task (agent run time) 
 | `--agent-branch PREFIX` | none | With `--prs`, count a pull request whose branch name starts with `PREFIX` as agent-authored. Repeatable. |
 | `--agent-author LOGIN` | none | With `--prs`, count a pull request opened by the account `LOGIN` as agent-authored, compared without regard to case. Repeatable. |
 
-`--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
+`--plan-name` and `--revises` without `--record` exit 2. `--plan` is refused: the plan file is the argument. Give exactly one of a plan file (or `-`), `--example` and `--tasks`; none, or two of them, exits 2 with `agentpace: give one of a plan file, --example or --tasks.` `--model` without `--tasks` exits 2 with `agentpace: --model goes with --tasks. In a plan file, write "model".` These checks run before anything is printed, so a refusal leaves stdout empty and the ledger unchanged.
+
+A flag can be shortened only where no other flag starts the same way. `--s` could be `--short` or `--seed`, `--m` could be `--model` or `--method`, and `--t` could be `--tasks`, `--turns` or `--tokens`, so each exits 2. Before 0.20, `--s` meant `--seed` and `--m` meant `--method`.
 
 stdout: the result, as text or JSON. stderr, with `--record`: `recorded forecast <id> in <path>`, and with `--quoted`, whether the quote was parsed as calendar time or stored as text.
 
@@ -203,7 +210,9 @@ The session clock counts agent runs and the gaps between them, each gap up to th
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 ```
 
-The clock note gives the default cap. When rows other than the bundled seed take part, your local store or `--data`, one more line sits above it, under the total and under the `Quoted:` line when there is one. It names the idle cap each source was clipped at, from the record `ingest` keeps beside a rows file.
+When the model behind a range is not simply the model the plan names, or the plan names none, `Model:` lines sit directly under the total. See [The `Model:` line](#the-model-line) below.
+
+The clock note gives the default cap. When rows other than the bundled seed take part, your local store or `--data`, one more line sits above it, under the total, the `Model:` lines and the `Quoted:` line when there are any. It names the idle cap each source was clipped at, from the record `ingest` keeps beside a rows file.
 
 ```text
 Idle cap: 900 s (bundled seed, your local store).
@@ -215,13 +224,13 @@ Idle cap: not recorded (--data rows).
 
 A rows file with no record counts as 900 s when every row in it is a published row, and as not recorded otherwise. For one clock, pass `--data` with rows ingested under it. With only the bundled seed, whose rows are at 900 s, the line is absent.
 
-With `--quoted`, one line sits directly under the total. It holds the quote verbatim and is never converted or compared with the range:
+With `--quoted`, one line sits under the total and any `Model:` line. It holds the quote verbatim and is never converted or compared with the range:
 
 ```text
 Quoted: "3 weeks" (calendar time, as quoted; unverified, not converted)
 ```
 
-Then a table of tasks with their P50, P80, P90, how often each was on the critical path and the data cell it drew from, then the critical path, the effective parallelism, the method and the number of runs used, the runs that did not complete by harness, the weeks of the rows, and any warnings. Durations print to two significant figures: seconds under 90 s, minutes under 90 min, hours under 48 h, days beyond. The line after the method counts every loaded run, never per cell: `Not completed, by harness: <harness> N of M (S%; F failed, U unknown), ...`, then says these are recorded harness outcomes, not task acceptance, left out of the fit, and, when there are any, how many completed rows with no duration are left out too.
+Then a table of tasks with their P50, P80, P90, how often each was on the critical path and the data cell it drew from, then the critical path, the effective parallelism (see [The cap used](#the-cap-used) below), the method and the number of runs used, the runs that did not complete by harness, the weeks of the rows, and any warnings. Durations print to two significant figures: seconds under 90 s, minutes under 90 min, hours under 48 h, days beyond. The line after the method counts every loaded run, never per cell: `Not completed, by harness: <harness> N of M (S%; F failed, U unknown), ...`, then says these are recorded harness outcomes, not task acceptance, left out of the fit, and, when there are any, how many completed rows with no duration are left out too.
 
 The next line gives the ISO weeks of the completed runs the estimate learned from, then, for each model the plan names, in plan order, the latest week holding a completed run of that model:
 
@@ -240,6 +249,91 @@ Your own runs beside the seed's, by cell (medians of completed runs; the range a
 ```
 
 One line per distinct cell the plan names in which you have at least one completed run, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, the seed's `n=0` included. A cell where your side counts 0 prints no line. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
+
+### The `Model:` line
+
+A task is looked up in the cell of its kind, risk and model. Since 0.20, a `Model:` line says when that is not simply the model as written: another version stands in, the plan names no model, or a name gave no version. It sits directly under the total, above `Quoted:`. Each sentence is also the first entry under `Warnings:`, without `Model: `, and the first in `--json` `warnings`, because installed copies of the skills relay every warning and do not know the new line. All of this happens at the plan boundary, as the risk rule and the model family do: `fit`, `locate` and the backtest do not change.
+
+**Line and version.** A model's name, as the rows store it, is split at its hyphens. The words are its line and the numbers its version. `claude-opus-5-5` is line `claude-opus`, version 5.5; `gpt-6.1-sol` is line `gpt-sol`, version 6.1; `gpt-6-sol` is version 6.0. Versions compare as numbers. A name with no number has no line. The rule is registered in `experiments/model_line/PROTOCOL.md`.
+
+**Short names.** A written `model` is matched against the models the rows record. Case, spaces, dots, underscores and hyphens are ignored, and the line's first word, such as `claude-`, may be left out. So `Opus 5.5`, `opus-5-5` and `OPUS_5_5` are read as `claude-opus-5-5`, and print nothing more. A name with no version, such as `opus` or `sonnet`, is read as the newest recorded version of its line, and a `Model:` line says so. A name that matches no recorded line, or more than one, is looked up as written.
+
+**The nearest version.** When a task's kind x risk x model cell has no completed run, the task is looked up under the nearest earlier recorded version of the same line that has a completed run in that kind x risk. With no earlier one, it takes the nearest later one. With one completed run of the asked model in the cell, nothing changes. The table's `cell (n)` shows the cell that was used, and the warnings on thin cells are about that cell. The token range and the block of your own runs use the same cells. The `Rows:` line and `model_last_week` name the model as read, not the stand-in. With `--method global` or `kind`, whose cells hold no model, no version is looked up.
+
+On the seed data up to 2026-W50, the four sentences read:
+
+```text
+Model: none named, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 25 min with claude-opus-5-5 (n=502). Add "model" to the plan.
+Model: claude-opus-5-6 has no recorded run for feature, bugfix, review. For these, this is the range of claude-opus-5-5, the version before it, not a forecast for claude-opus-5-6.
+Model: gpt-6.1-sol has no recorded run for feature, and no other version of its line has one, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 25 min with claude-opus-5-5 (n=502). Its recorded runs are under: other x normal (160).
+Model: "opus" names no version, so it is read as claude-opus-5-5, the newest recorded version of that line.
+```
+
+- **No model.** One line for the plan when any task has no model. Such a task is looked up across the runs of every model, so its range mixes models; the range itself is not changed. The second sentence comes from the first such task whose kind x risk cell holds two models with 30 or more completed runs each: the two models with the most runs there, the shorter median first. When no task has such a cell, it is left out. With `--tasks`, the line ends `Add --model.`
+- **Another version.** One line for each asked model and stand-in. It names the tasks' cells in plan order, each once: the kind alone when the risk is the one the rows record for that kind, else `kind x risk`, such as `other x low`. It says `the version after it` when the stand-in is a later version.
+- **No version of the line has a run.** The second sentence follows the rule of the first line. The last sentence prints only when the model has completed runs in other cells, and names its three largest.
+- **No version in the name.** One line for each such name.
+
+### The cap used
+
+Since 0.20 the plan total is simulated at the cap used: `agent_cap`, or the most tasks of the plan that can run at once when that is fewer. That is the largest set of tasks in which none depends on another, directly or through others. The parallelism line then says why:
+
+```text
+Effective parallelism at cap 2 (agent_cap is 3, but this plan can run at most 2 tasks at once): 0.91 (from 39 sessions). Throughput set the total in 91% of simulations.
+```
+
+A plan of one task is one agent run, so its total is its task row, as `score` reads such a plan. The parallelism line is then:
+
+```text
+One task, so the plan total is its task row.
+```
+
+`--json` gives the cap used as `agent_cap_used`.
+
+### The short form: `--short`
+
+`--short` prints the same text without four things: the task table, the `Effective parallelism` line (or the one-task line), the `Method:` line and the `Not completed` line. Every other line prints as it would without `--short`, in the same order. One line ends the output, after the token lines and the pull-request block when there are any:
+
+```text
+Short form. Left out: the task table, effective parallelism, the method and the runs that did not complete. Run it without --short to see them.
+```
+
+The default output stays whole. `--json` ignores `--short`, and `--record` records the same forecast with or without it.
+
+### A plan from `--tasks`
+
+`--tasks` is a plan without a file. `agentpace estimate --tasks "feature, feature, review" --model opus` estimates the same plan as this file:
+
+```json
+{
+  "agent_cap": 1,
+  "model": "opus",
+  "tasks": [
+    { "id": "feature", "kind": "feature" },
+    { "id": "feature-2", "kind": "feature", "depends_on": ["feature"] },
+    { "id": "review", "kind": "review", "depends_on": ["feature-2"] }
+  ]
+}
+```
+
+- The kinds are split at commas, and spaces around each are dropped. Each must be one of the eight kinds, in lower case. No kind is guessed, and nothing else is read: no title, no risk, no size.
+- The tasks run one after another, at `agent_cap` 1, each waiting on the one before.
+- A task's id is its kind. A kind that comes again takes `-2`, `-3` and so on.
+- `--model` is read as the plan's `model`, short names included. Without it the plan names no model.
+
+The output is the same as for that plan from a file, plus one last line, before the `Short form.` line when there is one:
+
+```text
+Tasks from --tasks run one after another. For tasks side by side, write a plan file.
+```
+
+`--json` has no such line. A word that is not a task kind exits 2, and the message repeats only that word:
+
+```text
+agentpace: "bug" is not a task kind. Kinds: feature, bugfix, refactor, migration, tests, docs, review, other.
+```
+
+The first argument is always a plan file, so a file called `review` is still read as a file.
 
 ### The full example
 
@@ -301,7 +395,14 @@ Either way the rest of the output is unchanged and the command exits 0. `--recor
 
 ### Plan JSON
 
-A plan is a JSON object, in UTF-8 or UTF-16, with or without a byte-order mark, so a file that Windows PowerShell wrote with `>` is read. Keys not listed here are ignored.
+A plan is a JSON object, in UTF-8 or UTF-16, with or without a byte-order mark, so a file that Windows PowerShell wrote with `>` is read. Keys not listed here are not read. Since 0.20, one warning counts them, at plan and task level, and never names them, because a key is plan text:
+
+```text
+4 keys in this plan were not read. A plan has agent_cap, model and tasks; a task has id, kind, risk, size, model and depends_on.
+1 key in this plan was not read. A plan has agent_cap, model and tasks; a task has id, kind, risk, size, model and depends_on.
+```
+
+So a misspelt key, or one from another tool such as `agents`, `dependsOn` or `blocked_by`, does not pass unseen. Keys that are people's own notes are not counted: `$schema`, `name`, `title`, `description`, `notes` and any key that starts with `_`. The warning comes after the `Model:` sentences and before the notes on cells, in `estimate` and on each side of `compare`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -320,7 +421,7 @@ Each task:
 | `model` | string or `null` | the plan's `model` | Overrides the plan's model for this task. An explicit `null` means no model for this task; it does not inherit the plan's `model`. |
 | `depends_on` | list of task ids | `[]` | Tasks that must finish before this one starts. Each must be in the plan, and the graph must have no cycle. |
 
-The plan holds no durations: every number comes from the data. A task with a model draws from the model × kind × risk cell, and one without from kind × risk. Rows store a model's public family, so a written `model`, at plan or task level, is read as its family when it has one: a dated, dotted, upper-case or provider-prefixed id such as `claude-opus-5-5-20261001`, `claude-opus-5.5` or `anthropic/claude-opus-5-5` is looked up as `claude-opus-5-5`, and one warning names each task read that way with the family used: `model read as its public family for <task> (<family>), ...: rows store the family, so a dated, dotted or provider-prefixed id is looked up under it.` A string with no known family is looked up as written, never as `other`. A model name the data has never seen falls back to the broader cell with a wider interval and a warning, so use the model family as it appears in `agentpace runs`, such as `claude-opus-5-5`. A cell with no recorded run gets a warning that names the level that had none (kind, risk or model), which of the task's levels were therefore not used, where the mean and the residuals came from, and what is recorded under the broader cell. A cell with too few runs to stand alone gets one that says its mean was shrunk toward broader cells and names the cell its residuals were pooled from. A written risk the rows cannot record at that kind gets one that names each such task with its risk as written and the risk used.
+The plan holds no durations: every number comes from the data. A task with a model draws from the model × kind × risk cell, and one without from kind × risk. Rows store a model's public family, so a written `model`, at plan or task level, is read as its family when it has one: a dated, dotted, upper-case or provider-prefixed id such as `claude-opus-5-5-20261001`, `claude-opus-5.5` or `anthropic/claude-opus-5-5` is looked up as `claude-opus-5-5`, and one warning names each task read that way with the family used: `model read as its public family for <task> (<family>), ...: rows store the family, so a dated, dotted or provider-prefixed id is looked up under it.` A string with no known family is looked up as written, never as `other`. Short names such as `Opus 5.5` and `opus` are read too, and a model with no run in a cell takes the nearest recorded version of its line; see [The `Model:` line](#the-model-line). A model the data has never seen, with no recorded version of its line in the cell, falls back to the broader cell with a wider interval and a warning, so use the model family as it appears in `agentpace runs`, such as `claude-opus-5-5`. A cell with no recorded run gets a warning that names the level that had none (kind, risk or model), which of the task's levels were therefore not used, where the mean and the residuals came from, and what is recorded under the broader cell. When the kind is `refactor` or `migration` and the rows hold no run of it, the warning ends with the way out: `The rows record implementation work of any kind as feature; for claude-opus-5-5 that is 502 runs. Give the task kind feature to use them.` The count is the completed runs of `feature` at risk `normal` with the task's model; when tasks with different models share the warning, each model gets its own count. The part about the model is left out when the task has no model or that model has no such run. A cell with too few runs to stand alone gets one that says its mean was shrunk toward broader cells and names the cell its residuals were pooled from. A written risk the rows cannot record at that kind gets one that names each such task with its risk as written and the risk used.
 
 A plan that breaks these rules is refused with exit 2. A field problem is reported by the task's position and the rule (`task #2: ...`), never by the plan's text. A dependency on an id that is not in the plan is reported with both ids; a duplicate id or a cycle is reported as such. `model` must be a string or `null`, at plan and task level.
 
@@ -344,12 +445,12 @@ One JSON object. Every duration is in seconds, as a number.
 | Key | Type | Meaning |
 |---|---|---|
 | `p50`, `p80`, `p90` | number | The plan's total on the session clock: agent runs plus the gaps between them, each gap up to the idle cap. |
-| `tasks` | list | One object per task, in plan order: `id` (string), `p50`, `p80`, `p90` (seconds), `cell` (the data cell it drew from, such as `feature x normal x claude-opus-5-5`, or `all`), `n` (runs in that cell, 0 when the cell was never seen), `n_eff` (the cell's effective size), `criticality` (share of simulations in which the task was on the longest chain, 0 to 1). |
+| `tasks` | list | One object per task, in plan order: `id` (string), `p50`, `p80`, `p90` (seconds), `cell` (the data cell it drew from, such as `feature x normal x claude-opus-5-5`, or `all`), `n` (runs in that cell, 0 when the cell was never seen), `n_eff` (the cell's effective size), `criticality` (share of simulations in which the task was on the longest chain, 0 to 1), `model_asked` (the task's model as read, a short name written out, or `null` for no model) and `model_used` (the model whose cell was used: another version of its line when the asked one has no run there, else the same as `model_asked`). |
 | `critical_path` | list of strings | Task ids of the chain that was longest most often. |
 | `critical_path_share` | number, 0 to 1 | Share of simulations in which that chain was the longest. |
 | `agent_cap` | integer | From the plan. |
-| `agent_cap_used` | integer | The cap the total was simulated at: `agent_cap`, or the most tasks the plan can run at once when that is fewer (no task in such a set depends on another, directly or through others). |
-| `effective_parallelism` | number or `null` | The median of total work over elapsed span in past multi-run sessions, grouped by peak concurrency and taken from the nearest group at or below the cap, never above the cap. `null` when there are no multi-run sessions to learn from; one at a time is then assumed. |
+| `agent_cap_used` | integer | The cap the total was simulated at: `agent_cap`, or the most tasks the plan can run at once when that is fewer (no task in such a set depends on another, directly or through others). See [The cap used](#the-cap-used). |
+| `effective_parallelism` | number or `null` | The median of total work over elapsed span in past multi-run sessions, grouped by peak concurrency and taken from the nearest group at or below `agent_cap_used`, never above it. `null` when there are no multi-run sessions to learn from; one at a time is then assumed. For a plan of one task it is still given, but the total does not use it: that total is the task row, and `throughput_bound_share` is 0. |
 | `parallelism_sessions` | integer | Sessions `effective_parallelism` was learned from. 0 when it is `null`. |
 | `throughput_bound_share` | number, 0 to 1 | Share of simulations in which total work over parallelism, rather than the critical path, set the total. |
 | `method` | string | The method used. |
@@ -359,7 +460,7 @@ One JSON object. Every duration is in seconds, as a number.
 | `outcomes` | object | Recorded harness outcomes of every row the estimate loaded, after duplicates are dropped, and never per cell: `rows`, `completed`, `failed`, `unknown`, `completed_without_duration` (completed rows with no positive duration), and `by_harness`, a list sorted by harness name of objects with `harness`, `rows`, `completed`, `failed` and `unknown`. An outcome is how the run ended in its harness, not task acceptance, and `unknown` is not counted as a failure. The counts are shown, never used to change the range. `rows` is `completed` + `failed` + `unknown`, `rows_used` is `completed` - `completed_without_duration`, and `rows_excluded` is `failed` + `unknown` + `completed_without_duration`. |
 | `draws` | integer | Simulations run. |
 | `seed` | integer | The random seed. |
-| `warnings` | list of strings | Thin or unseen cells, ignored sizes, a written risk the estimate did not use, a model read as its family, an assumed parallelism. Pass them on. |
+| `warnings` | list of strings | First the sentences of the `Model:` lines, without `Model: `, then the count of keys that were not read, then thin or unseen cells, ignored sizes, a written risk the estimate did not use, a model read as its family, an assumed parallelism. Pass them on. |
 | `rows_first_week`, `rows_last_week` | string | The earliest and latest ISO week, such as `2026-W49`, of the completed runs the estimate learned from, as on the `Rows:` line. |
 | `model_last_week` | object | One key per model the plan names, in plan order, as looked up: the latest ISO week holding a completed run of that model, or `null` when there is none. `{}` when the plan names no model. |
 | `own_runs` | list | Present only when the block of your own runs is shown, under the same rule. One object per line of it, in plan order: `cell` (such as `feature x normal x claude-opus-5-5`), then `yours` and `seed`, each `{"n": <runs>, "median_s": <seconds>}`, with `median_s` `null` under 30 runs. Every other key is the same with or without it. |
@@ -368,7 +469,7 @@ One JSON object. Every duration is in seconds, as a number.
 | `tokens` | object or `null` | Present only with `--tokens`, after the plan's own keys: `p50`, `p80`, `p90` (the plan's tokens, as numbers), `runs` (completed runs with a token count that the token fit learned from), `first_week` and `last_week` (their earliest and latest ISO week). `null` when no range is given: a task would mix two ways of counting tokens, or the rows hold fewer than 10 completed runs with a token count. See [Tokens](#tokens). |
 | `tokens_withheld_for` | list of strings | Present only when `--tokens` withheld the range to avoid mixing two ways of counting tokens, directly after `tokens`: the task ids the `not given` line names, in plan order. Absent when a range prints and when the rows hold too few runs with a token count. |
 
-The JSON output does not change with `--record`, `--plan-name`, `--revises` or `--quoted`.
+The JSON output does not change with `--record`, `--plan-name`, `--revises`, `--quoted` or `--short`. A plan from `--tasks` gives the same JSON as the same plan from a file.
 
 ### Pull-request waits: `--prs`
 
@@ -427,13 +528,13 @@ Estimates two plans on the same rows and shows their totals side by side, for qu
 | `--seed` | `20261107` | Random seed, the same for both plans. |
 | `--json` | off | Print both results as JSON instead of text. |
 
-`compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns` or `--example`; each of them, like any unknown flag, exits 2. It reads no plan from stdin. The human part line comes from `~/.agentpace/turns.jsonl`, as in `estimate` without `--turns`. A plan `estimate` would refuse is refused with exit 2 before anything is printed, and the message names the side, such as `agentpace: plan B: no plan file at that path`.
+`compare` records nothing and takes no `--record`, `--plan-name`, `--revises`, `--quoted`, `--review-capacity`, `--use-size`, `--turns`, `--example`, `--tasks`, `--model` or `--short`; each of them, like any unknown flag, exits 2. It reads no plan from stdin. The human part line comes from `~/.agentpace/turns.jsonl`, as in `estimate` without `--turns`. A plan `estimate` would refuse is refused with exit 2 before anything is printed, and the message names the side, such as `agentpace: plan B: no plan file at that path`.
 
 stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prints it, with its idle-cap line, human part line, block of your own runs for its cells and warnings, then a blank line, `Plan B, the second file:` and plan B's text the same way, a blank line, and the comparison. No file path is printed; the sides are named by position, as in `--json`.
 
 - `Plan totals on the session clock, side by side:`, then the P50, P80 and P90 of A and of B and the difference, B minus A, with `+` when B is longer. The difference is taken before rounding, so it can differ from the difference of the two rounded figures. A last row gives both `agent_cap` values.
-- One line per side: `agent_cap N: effective parallelism X, from S sessions`, the parallelism and session count of that side's `Effective parallelism` line. With no multi-run sessions to learn from, it reads `agent_cap N: effective parallelism not learned yet, from 0 sessions`.
-- When the two caps differ and parallelism was learned, one sentence on what a gap between the caps rests on. Each cap takes its parallelism from one group of recorded sessions, grouped by peak concurrency: the nearest group at or below the cap, or the lowest group when the cap is below them all (see `effective_parallelism` under [`--json` output](#--json-output)). A session whose parallelism was above the cap counts at the cap. Two plans hold the same tasks when each task of one is in the other under the same id with every field the same, in any order; the plan's `model` counts as each task's. The sentence is one of four:
+- One line per side: `agent_cap N: effective parallelism X, from S sessions`, the parallelism and session count of that side's `Effective parallelism` line. With no multi-run sessions to learn from, it reads `agent_cap N: effective parallelism not learned yet, from 0 sessions`. When the side used a smaller cap (see [The cap used](#the-cap-used)), the line names both: `agent_cap 3, cap 2 used: effective parallelism 0.91, from 39 sessions`. A side of one task reads `agent_cap 3: One task, so the plan total is its task row.`
+- From here on, a side's cap is the cap it used. When the two caps differ and parallelism was learned, one sentence on what a gap between the caps rests on. Each cap takes its parallelism from one group of recorded sessions, grouped by peak concurrency: the nearest group at or below the cap, or the lowest group when the cap is below them all (see `effective_parallelism` under [`--json` output](#--json-output)). A session whose parallelism was above the cap counts at the cap. Two plans hold the same tasks when each task of one is in the other under the same id with every field the same, in any order; the plan's `model` counts as each task's. The sentence is one of four:
   - Same tasks, different groups: `The two caps take their parallelism from different recorded sessions; the gap between the totals rests on those sessions alone.`
   - Same tasks, one group, no session in it above the lower cap: `Both caps use the same recorded sessions, so the totals match; the data cannot tell these caps apart.`
   - Same tasks, one group, a session in it above the lower cap: `Both caps use the same recorded sessions; a session whose parallelism was above a cap counts at that cap, and the gap between the totals rests on that limit alone.`
@@ -491,7 +592,7 @@ The larger cap has the longer total at P50, P80 and P90. Only the median paralle
 The table is a scenario difference between two plans on the same data, not a proven saving, a linear speedup or a calendar deadline.
 ```
 
-These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences.
+These three tables come from the seed data shipped with 0.18.0 and are not regenerated: later data gives other numbers, and can give other sentences. Since 0.20 they also need a plan that can use those caps. `examples/plan.json` can run at most 2 tasks at once, so today each of these three comparisons uses cap 2 on both sides, prints equal totals and none of the sentences.
 
 With `--json`, one object, `{"a": {...}, "b": {...}}`. Each side is the object `estimate --json` prints for that plan with the same options, keys as in [`--json` output](#--json-output), including `idle_cap` and `own_runs` when they are shown. The comparison itself is text only.
 
@@ -552,7 +653,7 @@ With an id from `estimate --record`, scores that forecast and records the score 
 
 | Option | Meaning |
 |---|---|
-| `--session REF` | A session, or any run reference from `runs` (its session is used). The actual is the span of that session's completed local runs on its own clock. A session of one completed run scores only a forecast whose plan has one task, and is then compared with that task's row (agent run time), not the plan total: one run's span is just its duration, while the plan total also carries the throughput learned from sessions of 2 or more runs. Such a score is recorded with `"basis": "task"`; a score without it was compared with the plan total. It is refused when the session has no completed runs, when it has fewer than 2 and the plan has more than one task, when the forecast holds no task row to compare one run with, when the session ran before the forecast was issued, or when it has no cached start to prove it began after the forecast. |
+| `--session REF` | A session, or any run reference from `runs` (its session is used). The actual is the span of that session's completed local runs on its own clock. A session of one completed run scores only a forecast whose plan has one task, and is then compared with that task's row (agent run time), not the plan total: one run's span is just its duration, while in a forecast recorded before 0.20 the plan total also carries the throughput learned from sessions of 2 or more runs. Since 0.20 a one-task plan's total is its task row, so the two agree. Such a score is recorded with `"basis": "task"`; a score without it was compared with the plan total. It is refused when the session has no completed runs, when it has fewer than 2 and the plan has more than one task, when the forecast holds no task row to compare one run with, when the session ran before the forecast was issued, or when it has no cached start to prove it began after the forecast. |
 | `--actual DURATION` | Your own figure, attested by you, such as `"2h"` or `"3 days"`: a number and one of `min`, `h`, `d`, `w`, `mo`, or their long forms. 1 d = 86,400 s, 1 w = 7 d, 1 mo = 30 d. |
 
 stdout: the forecast, the actual and whether it fell within each quantile, plus the quote's ratio to the actual when one was recorded. For a one-run score the first line reads `Forecast <id>, its one task (agent run time):` and gives that task's row. stderr: a count of damaged ledger lines, if any were skipped. With `--session`, a note when your store's idle cap was never recorded:
@@ -700,7 +801,7 @@ Refreshes the data and the sentences inside the static page from the rows and `b
 agentpace claims [FILE]... [--data PATH]... [--report FILE] [--check]
 ```
 
-Rewrites every number between claim markers (`<!-- claim:NAME -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's example output and `examples/quote-plan.json`, with `--quoted "3 months"`, for its quoted-timeline example.
+Rewrites every number between claim markers (`<!-- claim:NAME -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's short example output and [the full example](#the-full-example) on this page, and `examples/quote-plan.json`, with `--quoted "3 months"`, for its quoted-timeline example.
 
 | Option | Default | Meaning |
 |---|---|---|
