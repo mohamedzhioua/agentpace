@@ -470,6 +470,7 @@ def _token_part(
     return render.TokenPart(
         found=tokens.range_from(model, used, args.seed, args.draws),
         same_cells=args.method == tokens.METHOD and not args.use_size and used == reading.used,
+        stand_ins=model_line.untold(reading, used),
     )
 
 

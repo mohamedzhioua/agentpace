@@ -246,11 +246,29 @@ class QuoteExample(unittest.TestCase):
         self.assertNotIn("quote-plan.json", pyproject)
 
     def test_the_quote_plan_uses_the_quickstart_model(self):
-        """The README's examples share the quickstart's model, so none is picked for effect."""
+        """The README's examples share the plan's model, so none is picked for effect. Where a task
+        of the quickstart names its own, the next test holds the rule."""
         quickstart = json.loads((REPO / "examples" / "plan.json").read_text(encoding="utf-8"))
         plan = json.loads((REPO / "examples" / "quote-plan.json").read_text(encoding="utf-8"))
         self.assertEqual(plan["model"], quickstart["model"])
         self.assertFalse(any("model" in task for task in plan["tasks"]))
+
+    def test_a_quickstart_task_names_its_own_model_only_where_the_plans_has_no_run(self):
+        """The rows decide, not the output: a task may name its own model only where the plan's
+        model has no completed run in that kind and risk, and then it names a model that has one
+        (DESIGN section 11, ruling for the 0.20 round)."""
+        quickstart = json.loads((REPO / "examples" / "plan.json").read_text(encoding="utf-8"))
+        rows = schema.read_dataset([paths.seed_dir()])
+        done = {
+            (row["task_kind"], row["risk"], row["model"])
+            for row in rows
+            if row["outcome"] == "completed"
+        }
+        for task in quickstart["tasks"]:
+            if "model" in task:
+                with self.subTest(task=task["id"]):
+                    self.assertNotIn((task["kind"], task["risk"], quickstart["model"]), done)
+                    self.assertIn((task["kind"], task["risk"], task["model"]), done)
 
     def test_the_seed_has_no_experimental_rows(self):
         rows = schema.read_dataset([paths.seed_dir()])
@@ -578,7 +596,24 @@ class LockedHoldout(unittest.TestCase):
             self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
             self.assertIn(f"<!-- claim:{name} -->", after)
         named = claims._MARKER.sub(lambda match: "{" + match.group(1) + "}", paragraph)
-        self.assertIn(f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval below", named)
+        self.assertIn(
+            f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval in this section", named
+        )
+
+
+# What the published film shows, read off its frames. No test can look at the film, so change
+# this only after a new one is on the `media` branch (docs/releasing.md, "The film").
+ON_THE_SCREEN = {
+    "question": "How long will this take?",
+    "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",
+    "runs": "5,384",
+    "total": "Plan total on the session clock: P50 3.0 h, P80 6.6 h, P90 9.9 h",
+    "actual": "2.2 h",
+    "within": "Within: P50 yes, P80 yes, P90 yes",
+    "sessions": "64",
+    "inside": "52",
+    "outside": "12",
+}
 
 
 class FilmedJob(unittest.TestCase):
@@ -636,6 +671,7 @@ class FilmedJob(unittest.TestCase):
             "outside": known["plan_p80_outside"],
         }
         self.assertEqual(self.job["film"], expected)
+        self.assertEqual(self.job["film"], ON_THE_SCREEN)
 
     def test_the_caption_names_the_limits_and_never_sets_the_quote_against_the_range(self):
         prose = claims._MARKER.sub("", self.caption)

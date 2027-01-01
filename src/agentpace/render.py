@@ -297,6 +297,8 @@ class TokenPart:
     mixed: tuple[str, ...] = ()  # tasks the guard withheld the range for, in plan order
     recorded: int = 0  # completed runs with a token count, when too few to fit
     same_cells: bool = True  # False when the durations used another method or size
+    # (cells, model asked, model used) where no `Model:` line of the durations says so
+    stand_ins: tuple[tuple[str, str, str], ...] = ()
 
 
 def token_count(value: float) -> str:
@@ -357,6 +359,11 @@ def tokens_text(part: TokenPart) -> str:
             f"P90 {token_count(found.p90)} {TOKENS_COUNTED}",
             f"{source}, on {count(found.runs, 'completed run')} from {found.first_week} to "
             f"{found.last_week}. {TOKENS_NOT_A_COST}",
+            *(
+                f"Model: the tokens for {cells} are the range of {used}, not a forecast for "
+                f"{asked}."
+                for cells, asked, used in part.stand_ins
+            ),
         ]
     return "\n".join(["", *lines])
 
@@ -366,7 +373,7 @@ def tokens_dict(part: TokenPart) -> dict[str, Any] | None:
     found = part.found
     if found is None:
         return None
-    return {
+    data: dict[str, Any] = {
         "p50": found.p50,
         "p80": found.p80,
         "p90": found.p90,
@@ -374,6 +381,12 @@ def tokens_dict(part: TokenPart) -> dict[str, Any] | None:
         "first_week": found.first_week,
         "last_week": found.last_week,
     }
+    if part.stand_ins:
+        data["stand_ins"] = [
+            {"cells": cells, "model_asked": asked, "model_used": used}
+            for cells, asked, used in part.stand_ins
+        ]
+    return data
 
 
 PRS_NOTE = (

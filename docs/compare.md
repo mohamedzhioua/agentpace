@@ -13,7 +13,7 @@ Read from each project's README on 2027-01-01, at the commits in the last column
 
 | Tool | Where its numbers come from | What it prints | Its own check, as it states it | Read at |
 |---|---|---|---|---|
-| **agentpace** | Measured runs, published in the repo as rows | P50, P80 and P90 for a whole plan, on the agents' clock | [Held-out weeks and projects](backtest.md), with every loss, regenerated in CI | this repo |
+| **agentpace** | Measured runs, published in the repo as rows | P50, P80 and P90 for a whole plan, on the session clock | [Held-out weeks and projects](backtest.md), with every loss, regenerated in CI | this repo |
 | [agent-estimate](https://github.com/kiloloop/agent-estimate) | PERT tiers, with priors from 33 coding and 6 brainstorm dispatches | Best, expected and worst case, a human-speed figure and a cost | Single jobs, hits and misses, in its README | `0a467fe` |
 | [ai-time-estimator](https://github.com/noambrand/ai-time-estimator) | Claude's own range, widened, beside your past sessions | A range in minutes for the next answer | 81 of 100 inside the range for Opus 5.6, on 508 jobs of its author | `7eb4132` |
 | [mythical-agent-month](https://github.com/MedAdemBHA/mythical-agent-month) | 398 subagent runs of one build | Likely, range and plan, with human effort and waiting | One held-out part of that build: -37% for likely, -19% for plan | `b60165f` |
@@ -31,7 +31,7 @@ We found no file of raw runs in the other repositories. Most of them learn from 
 - **ai-time-estimator** scores every estimate by itself when the job ends, and tells you its record in the next answer. Its check covers several models, each on more than 100 jobs.
 - **mythical-agent-month** counts human effort, waiting and your weekly usage limit, each on its own line, and publishes its own held-out miss.
 - **tidemark** needs no setup. It shows the time left above the prompt, and marks when a job waits for you.
-- **Agent-eta** times the main conversation until the work is verified. agentpace reads subagent runs only.
+- **Agent-eta** times the main conversation until the work is verified. agentpace times subagent runs in Claude Code and turns in Codex, not the main conversation.
 - **claude-eta** gives a time for each turn while it runs, and notices repair loops.
 - **agent-estimation** is the simplest model here to teach, and it needs no data and no program.
 - **web-dev-estimation** estimates a batch of work from documents, before any history exists.

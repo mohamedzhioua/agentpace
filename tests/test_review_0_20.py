@@ -88,7 +88,10 @@ class TokensHaveTheirOwnStandIn(Temp):
     def tokens(self, *args):
         out = self.run_cli("estimate", "--model", NEXT, "--tokens", "--json", *args)
         data = json.loads(out)
-        return data["tokens"], data.get("tokens_withheld_for")
+        found = data["tokens"]
+        if found is not None:
+            found.pop("stand_ins", None)  # the label; the range is what these tests compare
+        return found, data.get("tokens_withheld_for")
 
     def test_every_method_gives_the_same_token_range(self):
         expected = self.tokens("--tasks", "feature, docs")
@@ -129,6 +132,33 @@ class TokensHaveTheirOwnStandIn(Temp):
         self.assertEqual(part.found, older.found)
         # So the text does not say that the tokens are of the durations' cells.
         self.assertEqual((part.same_cells, older.same_cells), (False, True))
+
+    def test_a_stand_in_the_durations_do_not_name_is_named_with_the_tokens(self):
+        label = "Model: the tokens for feature are the range of claude-opus-5-5, not a forecast "
+        label += "for claude-opus-5-6."
+        base = ["estimate", "--tasks", "feature", "--model", "claude-opus-5-6", "--tokens"]
+        base += ["--draws", "200"]
+        for extra, told in (([], False), (["--method", "kind"], True), (["--use-size"], True)):
+            with (
+                self.subTest(extra=extra),
+                tempfile.TemporaryDirectory() as home,
+                mock.patch.dict("os.environ", {"AGENTPACE_HOME": home}),
+            ):
+                for as_json in (False, True):
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        code = cli.main([*base, *extra, *(["--json"] if as_json else [])])
+                    self.assertEqual(code, 0)
+                    if not as_json:
+                        self.assertEqual(label in out.getvalue().splitlines(), told)
+                        continue
+                    found = json.loads(out.getvalue())["tokens"].get("stand_ins")
+                    expected = {
+                        "cells": "feature",
+                        "model_asked": "claude-opus-5-6",
+                        "model_used": "claude-opus-5-5",
+                    }
+                    self.assertEqual(found, [expected] if told else None)
 
 
 class NoModelReached(unittest.TestCase):

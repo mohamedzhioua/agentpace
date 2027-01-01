@@ -4,7 +4,7 @@
   "question": {
     "asked_at": "2027-01-01T15:50:26Z",
     "model": "claude-opus-5-6",
-    "setup": "Asked once, in an empty folder, with no tools, no sight of the code, and no agentpace skill, plugin or instruction file loaded.",
+    "setup": "Asked once, in an empty folder, with no tools, no sight of the code, and no agentpace skill, plugin or instruction file loaded. A prompt just before it, in the same setup, asked what was loaded: no skill, no plugin, no MCP server and no instruction file.",
     "text": [
       "This is the next release of agentpace, a command line tool in Python (8,300 lines, standard library only, 1,172 tests). It forecasts how long a plan of coding tasks takes. The work:",
       "",
@@ -165,7 +165,17 @@
       "actual_s": 1531
     }
   ],
-  "after_the_session": [],
+  "after_the_session": [
+    "The README was written again at half its length, with three new pages: docs/compare.md, docs/limitations.md and docs/quoted-timeline.md.",
+    "This file, the film and its caption were made.",
+    "claims gained the film's numbers and checks every page that holds a generated number.",
+    "One sentence of compare now names the cap used.",
+    "examples/plan.json was changed: agent_cap 3 to 2, and the docs task on claude-sonnet-5-5.",
+    "The version became 0.20.0.",
+    "A second review, by Codex, found 12 things. Its fixes changed estimate.py, model_line.py, cli.py, claims.py and render.py and added tests.",
+    "A last review of the documents and the film, by Claude Fable 5.2, changed the README, the changelog, the design document, this list and the film.",
+    "None of this is in the 2.2 h, and none of it was forecast."
+  ],
   "film": {
     "question": "How long will this take?",
     "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",

@@ -230,6 +230,16 @@ def read(model: Model, tasks: Sequence[Task]) -> Reading:
     return Reading(tuple(tasks), tuple(read_tasks), tuple(used_tasks), tuple(_lines(model, groups)))
 
 
+def untold(reading: Reading, used: Sequence[Task]) -> tuple[tuple[str, str, str], ...]:
+    """Stand-ins of another lookup of the same tasks that the reading's own lines do not name:
+    (the tasks' cells, the model asked, the stand-in), in plan order. `--tokens` labels them."""
+    groups: dict[tuple[str, str], list[Task]] = {}
+    for asked, told, found in zip(reading.tasks, reading.used, used, strict=True):
+        if asked.model and found.model and found.model not in (asked.model, told.model):
+            groups.setdefault((asked.model, found.model), []).append(asked)
+    return tuple((_kinds(tasks), *names) for names, tasks in groups.items())
+
+
 def _without_run(model: Model, task: Task, asked: str) -> bool:
     """Whether the asked model has a line and no completed run in the task's cell: M2 or M3."""
     return parse(asked) is not None and (task.kind, task.risk, asked) not in model.cells

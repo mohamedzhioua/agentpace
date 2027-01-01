@@ -268,9 +268,9 @@ A task is looked up in the cell of its kind, risk and model. Since 0.20, a `Mode
 
 **Line and version.** A model's name, as the rows store it, is split at its hyphens. The words are its line and the numbers its version. `claude-opus-5-5` is line `claude-opus`, version 5.5; `gpt-6.1-sol` is line `gpt-sol`, version 6.1; `gpt-6-sol` is version 6.0. Versions compare as numbers. A name with no number has no line. The rule is registered in `experiments/model_line/PROTOCOL.md`.
 
-**Short names.** A written `model` is matched against the models the rows record. Case, spaces, dots, underscores and hyphens are ignored, and the line's first word, such as `claude-`, may be left out. So `Opus 5.5`, `opus-5-5` and `OPUS_5_5` are read as `claude-opus-5-5`, and print nothing more. A name with no version, such as `opus` or `sonnet`, is read as the newest recorded version of its line, and a `Model:` line says so. A name that matches no recorded line, or more than one, is looked up as written.
+**Short names.** A written `model` is matched against the models the rows record. Case, spaces, dots, underscores and hyphens are ignored, and the line's first word, such as `claude-`, may be left out. So `Opus 5.5`, `opus-5-5` and `OPUS_5_5` are read as `claude-opus-5-5`, and print nothing more. A name with no version, such as `opus` or `sonnet`, is read as the newest recorded version of its line, and a `Model:` line says so. A name that matches no recorded line, or more than one, is looked up as written. Zero places at the end of a version count as missing, so `Opus 5.6.0` is `Opus 5.6`. A name with a date, a build number or a provider's prefix, such as `claude-opus-5-5-20261001`, is read by its public family, as before.
 
-**The nearest version.** When a task's kind x risk x model cell has no completed run, the task is looked up under the nearest earlier recorded version of the same line that has a completed run in that kind x risk. With no earlier one, it takes the nearest later one. With one completed run of the asked model in the cell, nothing changes. The table's `cell (n)` shows the cell that was used, and the warnings on thin cells are about that cell. The token range and the block of your own runs use the same cells. The `Rows:` line and `model_last_week` name the model as read, not the stand-in. With `--method global` or `kind`, whose cells hold no model, no version is looked up.
+**The nearest version.** When a task's kind x risk x model cell has no completed run, the task is looked up under the nearest earlier recorded version of the same line that has a completed run in that kind x risk. With no earlier one, it takes the nearest later one. With one completed run of the asked model in the cell, nothing changes. The table's `cell (n)` shows the cell that was used, and the warnings on thin cells are about that cell. The token range and the block of your own runs use the same cells. The `Rows:` line and `model_last_week` name the model as read, not the stand-in. When the lookup stops before the model, no version is looked up and no line about one prints: with `--method global` or `kind`, and with `--use-size` for a task with no `size`, or with a `size` the nearest version has no run at.
 
 On the seed data up to 2026-W50, the four sentences read:
 
@@ -339,11 +339,14 @@ The output is the same as for that plan from a file, plus one last line, before 
 Tasks from --tasks run one after another. For tasks side by side, write a plan file.
 ```
 
-`--json` has no such line. A word that is not a task kind exits 2, and the message repeats only that word:
+`--json` has no such line. An entry that is not a task kind exits 2. The message repeats it only when it is one word of at most 40 letters, digits, hyphens or underscores. Any other text may be a task's description, so the message gives its place instead:
 
 ```text
 agentpace: "bug" is not a task kind. Kinds: feature, bugfix, refactor, migration, tests, docs, review, other.
+agentpace: entry 2 of --tasks is not a task kind. Kinds: feature, bugfix, refactor, migration, tests, docs, review, other.
 ```
+
+`--tasks` or `--model` given twice exits 2 too, with `agentpace: give --tasks once, with the kinds split at commas.` or `agentpace: give --model once.`
 
 The first argument is always a plan file, so a file called `review` is still read as a file.
 
@@ -386,7 +389,13 @@ From the same cells as the durations above, on <N> completed runs from <week> to
 
 The range is the definition fixed before any token forecast was scored: the `shrunk` fit, unchanged, on the log of the tokens of completed runs that recorded a token count, with the plan's tokens summed over its tasks in each simulation, the shared session effect and cell shift included. It draws on a random stream of its own, so the durations print the same with or without `--tokens`, and the same plan, data and seed print the same token lines. Counts print to two significant figures, rounded half up, with `k` for thousands, `M` for millions and `B` for billions and beyond: `950`, `9.5k`, `95k`, `950k`, `1.2M`, `2.5B`. The unit follows the rounded count, so 999,500 prints `1.0M`. The second line counts the completed runs with a token count that the token fit learned from, and gives their first and last week, not those of the durations. The range is scored in the [backtest report](backtest.md), under Tokens, which also says how each harness's reader counts tokens.
 
-The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above.
+The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above. Its stand-ins come from its own fit, so the token range is the same with every `--method`. Where the durations print no `Model:` line about such a stand-in, one prints under the token lines:
+
+```text
+Model: the tokens for feature, review are the range of claude-opus-5-5, not a forecast for claude-opus-5-6.
+```
+
+In `--json`, `tokens` then also holds `stand_ins`, a list of `cells`, `model_asked` and `model_used`.
 
 No range prints when it would mix two ways of counting tokens: when a task's cell is thin or unseen, by the rule the warnings use (no recorded run with a token count, or an effective size below 30, so its mean leans on a broader cell and its residuals are pooled from one), and the completed runs with a token count under that task's kind come from more than one harness. A kind with no completed run with a token count reads all such runs instead, since its mean comes from them. The two lines are then one, naming those tasks; in `--json`, `tokens` is `null` and `tokens_withheld_for` lists them. With one task, and with two or more (`a and b`, `a, b and c`):
 
@@ -455,7 +464,7 @@ One JSON object. Every duration is in seconds, as a number.
 | Key | Type | Meaning |
 |---|---|---|
 | `p50`, `p80`, `p90` | number | The plan's total on the session clock: agent runs plus the gaps between them, each gap up to the idle cap. |
-| `tasks` | list | One object per task, in plan order: `id` (string), `p50`, `p80`, `p90` (seconds), `cell` (the data cell it drew from, such as `feature x normal x claude-opus-5-5`, or `all`), `n` (runs in that cell, 0 when the cell was never seen), `n_eff` (the cell's effective size), `criticality` (share of simulations in which the task was on the longest chain, 0 to 1), `model_asked` (the task's model as read, a short name written out, or `null` for no model) and `model_used` (the model whose cell was used: another version of its line when the asked one has no run there, else the same as `model_asked`). |
+| `tasks` | list | One object per task, in plan order: `id` (string), `p50`, `p80`, `p90` (seconds), `cell` (the data cell it drew from, such as `feature x normal x claude-opus-5-5`, or `all`), `n` (runs in that cell, 0 when the cell was never seen), `n_eff` (the cell's effective size), `criticality` (share of simulations in which the task was on the longest chain, 0 to 1), `model_asked` (the task's model as read, a short name written out, or `null` for no model) and `model_used` (the model whose cell was used: another version of its line when the asked one has no run there, else the same as `model_asked`, or `null` when no model was named or the lookup stopped before the model). |
 | `critical_path` | list of strings | Task ids of the chain that was longest most often. |
 | `critical_path_share` | number, 0 to 1 | Share of simulations in which that chain was the longest. |
 | `agent_cap` | integer | From the plan. |
@@ -811,11 +820,11 @@ Refreshes the data and the sentences inside the static page from the rows and `b
 agentpace claims [FILE]... [--data PATH]... [--report FILE] [--check]
 ```
 
-Rewrites every number between claim markers (`<!-- claim:NAME -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's short example output and [the full example](#the-full-example) on this page, and `examples/quote-plan.json`, with `--quoted "3 months"`, for its quoted-timeline example.
+Rewrites every number between claim markers (`<!-- claim:NAME -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's short example output and [the full example](#the-full-example) on this page, and `examples/quote-plan.json`, with `--quoted "3 months"`, for [the quoted timeline](quoted-timeline.md). The film's numbers in the README come from `docs/example-forecast.json`.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `FILE` | `README.md`, `docs/cli.md` and `skills/agentpace/assets/portable-prompt.md` | Documents to update. |
+| `FILE` | `README.md`, `docs/cli.md`, `docs/limitations.md`, `docs/quoted-timeline.md` and `skills/agentpace/assets/portable-prompt.md` | Documents to update. |
 | `--data PATH` | the seed data | A rows file or folder. Repeatable. |
 | `--report` | `docs/backtest.json` | The backtest report the numbers come from. |
 | `--check` | off | Write nothing; exit 1 if any number is stale. |
