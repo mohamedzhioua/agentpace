@@ -581,6 +581,20 @@ class PlanRange:
     # What the text prints after `Model: `, under the total. Each sentence is also a warning,
     # first in `warnings`, so the JSON leaves this out: it would say the same thing twice.
     model_lines: tuple[str, ...] = ()
+    # The cap the simulation used, set only for a plan read at the plan boundary (ruling for 0.20,
+    # point 3): `agent_cap` or, when smaller, the most tasks the plan can run at once. There a plan
+    # of one task also totals its task row. None for a plan simulated as given, as the backtest's.
+    agent_cap_used: int | None = None
+
+    @property
+    def cap_used(self) -> int:
+        """The cap the total was simulated at."""
+        return self.agent_cap if self.agent_cap_used is None else self.agent_cap_used
+
+    @property
+    def one_task(self) -> bool:
+        """A plan of one task read at the plan boundary, whose total is its task row."""
+        return self.agent_cap_used is not None and len(self.tasks) == 1
 
 
 def topological_order(tasks: Sequence[Task]) -> list[Task]:
@@ -606,6 +620,56 @@ def topological_order(tasks: Sequence[Task]) -> list[Task]:
     if len(order) != len(tasks):
         raise ValueError("the task graph has a cycle")
     return order
+
+
+def most_at_once(tasks: Sequence[Task]) -> int:
+    """The most tasks of a plan that can run at once: the largest set in which none depends on
+    another, directly or through others. By Dilworth's theorem that is the number of tasks less
+    the largest matching of each task with one that waits on it, directly or not."""
+    order = topological_order(tasks)
+    if sum(1 for task in order if not task.depends_on) == len(order):
+        return len(order)
+    index = {task.id: position for position, task in enumerate(order)}
+    # waiting[i]: a bit for each task that waits on task i, directly or through others.
+    waiting = [0] * len(order)
+    for task in reversed(order):
+        below = waiting[index[task.id]] | 1 << index[task.id]
+        for dependency in set(task.depends_on):
+            waiting[index[dependency]] |= below
+    return len(order) - _matching(waiting)
+
+
+def _matching(edges: Sequence[int]) -> int:
+    """The size of a largest matching from each left node to the right nodes set in its bits,
+    grown one shortest augmenting path at a time."""
+    owner: dict[int, int] = {}  # right node -> the left node it is matched with
+    held: dict[int, int] = {}  # left node -> its right node
+    for start in range(len(edges)):
+        reached: dict[int, int] = {}  # right node -> the left node it was reached from
+        frontier, seen, free = [start], 0, None
+        while frontier and free is None:
+            following = []
+            for left in frontier:
+                fresh = edges[left] & ~seen
+                seen |= fresh
+                while fresh and free is None:
+                    bit = fresh & -fresh
+                    fresh ^= bit
+                    right = bit.bit_length() - 1
+                    reached[right] = left
+                    if right in owner:
+                        following.append(owner[right])
+                    else:
+                        free = right
+                if free is not None:
+                    break
+            frontier = following
+        while free is not None:  # flip the path back to `start`, which held no right node
+            left = reached[free]
+            previous = held.get(left)
+            owner[free], held[left] = left, free
+            free = previous
+    return len(held)
 
 
 def _clamped_exp(value: float) -> float:
@@ -705,6 +769,7 @@ def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | Non
 
 
 ADD_MODEL = 'Add "model" to the plan.'
+ADD_MODEL_FLAG = "Add --model."  # line M1's ending for a plan from `--tasks`
 PLAN_KEYS = frozenset({"agent_cap", "model", "tasks"})
 TASK_KEYS = frozenset({"id", "kind", "risk", "size", "model", "depends_on"})
 # People's own notes in a plan, never a misspelt key: they are not counted as unread.
@@ -798,11 +863,29 @@ def estimate(
     human: HumanPart | None = None,
     unread: int = 0,
     reading: Reading | None = None,
+    *,
+    boundary: bool = False,
+    add_model: str = ADD_MODEL,
 ) -> PlanRange:
     """Simulate a plan. Every result is a range, so no single number can be misread as a promise.
     `unread` is how many keys the plan held that were not read (`unread_keys`). `reading`, from
-    `model_line.read` at the plan boundary, gives the models the tasks are looked up under."""
-    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human, unread, reading)
+    `model_line.read` at the plan boundary, gives the models the tasks are looked up under.
+
+    `boundary` is for a plan a user gave (ruling for 0.20, point 3): the cap used is the smaller
+    of `agent_cap` and `most_at_once`, and a plan of one task totals its task row. The backtest
+    leaves it off, so it goes on scoring the method as it was. `add_model` ends line M1."""
+    plan, _ = simulate(
+        model,
+        tasks,
+        agent_cap,
+        draws,
+        seed,
+        human,
+        unread,
+        reading,
+        boundary=boundary,
+        add_model=add_model,
+    )
     return plan
 
 
@@ -815,8 +898,13 @@ def simulate(
     human: HumanPart | None = None,
     unread: int = 0,
     reading: Reading | None = None,
+    *,
+    boundary: bool = False,
+    add_model: str = ADD_MODEL,
 ) -> tuple[PlanRange, list[float]]:
-    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
+    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted.
+    The random draws are the same with or without `boundary`: only the cap they are read at and
+    the total of a plan of one task change."""
     if reading is not None:
         if [task.id for task in reading.tasks] != [task.id for task in tasks]:
             raise ValueError("the reading is of another plan")
@@ -829,6 +917,8 @@ def simulate(
     if draws < 100:
         raise ValueError("draws must be at least 100")
     order = [used[task.id] for task in topological_order(tasks)]
+    cap = min(agent_cap, most_at_once(tasks)) if boundary else agent_cap
+    one_task = boundary and len(tasks) == 1
     rng = random.Random(seed)
     located = {
         task.id: model.locate(
@@ -836,7 +926,7 @@ def simulate(
         )
         for task in order
     }
-    mixed = _mixed_models(model, tasks, ADD_MODEL)
+    mixed = _mixed_models(model, tasks, add_model)
     model_lines = (*([] if mixed is None else [mixed]), *(reading.lines if reading else ()))
     # The `Model:` sentences come first: installed skills relay warnings, not the new line.
     notes = [*model_lines, *([unread_note(unread)] if unread else [])]
@@ -851,12 +941,12 @@ def simulate(
         if cell.label not in cell_shift:
             spread = math.sqrt(cell.v)
             cell_shift[cell.label] = [rng.gauss(0.0, spread) for _ in range(draws)]
-    bucket = model.throughput(agent_cap)
+    bucket = model.throughput(cap)
     if bucket is None:
         notes.append("no multi-run sessions to learn parallelism from: assuming one at a time.")
         rates = [1.0] * draws
     else:
-        rates = [min(rate, float(agent_cap)) for rate in rng.choices(bucket.values, k=draws)]
+        rates = [min(rate, float(cap)) for rate in rng.choices(bucket.values, k=draws)]
 
     sampled: dict[str, list[float]] = {}
     for task in order:
@@ -895,6 +985,9 @@ def simulate(
             critical[cursor] += 1
             cursor = previous[cursor]
         paths[tuple(reversed(chain))] += 1
+        if one_task:  # one agent run: the span of a session is not its measure
+            totals.append(longest)
+            continue
         throughput = work / rates[i]
         if throughput > longest:
             bound += 1
@@ -930,7 +1023,7 @@ def simulate(
         critical_path=path,
         critical_path_share=path_count / draws,
         agent_cap=agent_cap,
-        effective_parallelism=None if bucket is None else min(bucket.median, float(agent_cap)),
+        effective_parallelism=None if bucket is None else min(bucket.median, float(cap)),
         parallelism_sessions=0 if bucket is None else len(bucket.values),
         throughput_bound_share=bound / draws,
         method=model.method.name,
@@ -943,6 +1036,7 @@ def simulate(
         human=human or HumanPart(),
         outcomes=model.outcomes,
         model_lines=model_lines,
+        agent_cap_used=cap if boundary else None,
         rows_first_week=model.first_week,
         rows_last_week=model.last_week,
         model_last_week={

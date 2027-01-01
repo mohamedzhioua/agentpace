@@ -348,8 +348,10 @@ class CommandLine(Temp):
         self.assertNotEqual(plain.p50, found[0]["p50"])
 
     def test_compare_reads_each_side(self):
-        a = self.plan({"agent_cap": 1, "model": "opus", "tasks": FEATURE[:1]}, "a.json")
-        b = self.plan({"agent_cap": 2, "model": NEXT, "tasks": FEATURE[:1]}, "b.json")
+        # Two tasks side by side, so both caps are used (ruling for 0.20, point 3).
+        pair = [FEATURE[0], {"id": "c", "kind": "feature"}]
+        a = self.plan({"agent_cap": 1, "model": "opus", "tasks": pair}, "a.json")
+        b = self.plan({"agent_cap": 2, "model": NEXT, "tasks": pair}, "b.json")
         out = self.run_cli("compare", a, b)
         lines = out.splitlines()
         self.assertEqual(lines[2], f"Model: {M4}")
@@ -361,7 +363,7 @@ class CommandLine(Temp):
         )
         # Side A's "opus" is read as claude-opus-5-5, so the sides hold different tasks.
         self.assertIn(render.TASKS_DIFFER, out)
-        same = self.plan({"agent_cap": 2, "model": OPUS, "tasks": FEATURE[:1]}, "c.json")
+        same = self.plan({"agent_cap": 2, "model": OPUS, "tasks": pair}, "c.json")
         self.assertNotIn(render.TASKS_DIFFER, self.run_cli("compare", a, same))
         data = json.loads(self.run_cli("compare", a, b, "--json"))
         self.assertEqual(data["a"]["warnings"][0], M4)

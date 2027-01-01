@@ -144,16 +144,64 @@ def own_runs_lines(cells: Sequence[own.Cell]) -> list[str]:
     ]
 
 
+ONE_TASK = "One task, so the plan total is its task row."
+TASKS_CHAIN = "Tasks from --tasks run one after another. For tasks side by side, write a plan file."
+SHORT_FORM = (
+    "Short form. Left out: the task table, effective parallelism, the method and the runs that "
+    "did not complete. Run it without --short to see them."
+)
+
+
+def task_table(plan: PlanRange) -> list[str]:
+    """Each task's range, how often it was on the critical path, and the cell it drew from."""
+    width = max(len("task"), *(len(task.id) for task in plan.tasks))
+    lines = [f"{'task':<{width}}  {'P50':>9}  {'P80':>9}  {'P90':>9}  {'critical':>8}  cell (n)"]
+    for task in plan.tasks:
+        lines.append(
+            f"{task.id:<{width}}  {duration(task.p50):>9}  {duration(task.p80):>9}  "
+            f"{duration(task.p90):>9}  {task.criticality:>7.0%}  {task.cell} (n={task.n})"
+        )
+    return lines
+
+
+def parallelism_text(plan: PlanRange) -> str:
+    """The effective parallelism line, at the cap the total used; or, for a plan of one task read
+    at the plan boundary, the line that says its total is its task row (ruling for 0.20, pt 3)."""
+    if plan.one_task:
+        return ONE_TASK
+    cap = f"cap {plan.cap_used}"
+    if plan.cap_used < plan.agent_cap:
+        cap += (
+            f" (agent_cap is {plan.agent_cap}, but this plan can run at most "
+            f"{count(plan.cap_used, 'task')} at once)"
+        )
+    if plan.effective_parallelism is None:
+        return f"Effective parallelism at {cap}: not learned yet"
+    return (
+        f"Effective parallelism at {cap}: {plan.effective_parallelism:.2f} "
+        f"(from {count(plan.parallelism_sessions, 'session')}). Throughput set the total in "
+        f"{plan.throughput_bound_share:.0%} of simulations."
+    )
+
+
+def closing_lines(from_tasks: bool, short: bool) -> list[str]:
+    """The last lines of the text output, after everything else it prints: the note on a plan
+    from `--tasks`, then the note on the short form."""
+    return [*([TASKS_CHAIN] if from_tasks else []), *([SHORT_FORM] if short else [])]
+
+
 def plan_text(
     plan: PlanRange,
     quoted: str | None = None,
     idle_cap: str | None = None,
     own_runs: Sequence[own.Cell] = (),
+    short: bool = False,
 ) -> str:
     """The text form. `idle_cap` is the finished `Idle cap:` line, under the quote when there is
     one and directly above the clock note. `own_runs`, when it holds a cell, is a block of its own
-    above the warnings; every other line is the same with or without it."""
-    width = max(len("task"), *(len(task.id) for task in plan.tasks))
+    above the warnings; every other line is the same with or without it. `short` leaves out the
+    task table, the parallelism line, the method and the runs that did not complete, and nothing
+    else (ruling for 0.20, point 4); the caller ends such output with `closing_lines`."""
     capacity = review_capacity_text(plan.human)
     lines = [
         f"Plan total on the session clock: P50 {duration(plan.p50)}, "
@@ -166,34 +214,20 @@ def plan_text(
         human_text(plan.human),
         *([capacity] if capacity is not None else []),
         "",
-        f"{'task':<{width}}  {'P50':>9}  {'P80':>9}  {'P90':>9}  {'critical':>8}  cell (n)",
-    ]
-    for task in plan.tasks:
-        lines.append(
-            f"{task.id:<{width}}  {duration(task.p50):>9}  {duration(task.p80):>9}  "
-            f"{duration(task.p90):>9}  {task.criticality:>7.0%}  {task.cell} (n={task.n})"
-        )
-    lines += [
-        "",
+        *([] if short else [*task_table(plan), ""]),
         f"Critical path: {' -> '.join(plan.critical_path)} "
         f"(longest in {plan.critical_path_share:.0%} of simulations)",
     ]
-    if plan.effective_parallelism is None:
-        lines.append(f"Effective parallelism at cap {plan.agent_cap}: not learned yet")
-    else:
-        lines.append(
-            f"Effective parallelism at cap {plan.agent_cap}: {plan.effective_parallelism:.2f} "
-            f"(from {count(plan.parallelism_sessions, 'session')}). Throughput set the total in "
-            f"{plan.throughput_bound_share:.0%} of simulations."
-        )
-    excluded = f", {plan.rows_excluded} not completed so excluded" if plan.rows_excluded else ""
-    lines.append(
-        f"Method: {plan.method}. {count(plan.rows_used, 'run')}{excluded}. "
-        f"{plan.draws} simulations, seed {plan.seed}."
-    )
-    outcomes = outcomes_text(plan)
-    if outcomes is not None:
-        lines.append(outcomes)
+    if not short:
+        excluded = f", {plan.rows_excluded} not completed so excluded" if plan.rows_excluded else ""
+        lines += [
+            parallelism_text(plan),
+            f"Method: {plan.method}. {count(plan.rows_used, 'run')}{excluded}. "
+            f"{plan.draws} simulations, seed {plan.seed}.",
+        ]
+        outcomes = outcomes_text(plan)
+        if outcomes is not None:
+            lines.append(outcomes)
     weeks = rows_text(plan)
     if weeks is not None:
         lines.append(weeks)
@@ -207,9 +241,16 @@ def plan_text(
 
 
 def plan_dict(plan: PlanRange) -> dict[str, Any]:
-    """The JSON fields of a plan. The `Model:` lines are left out: they are its first warnings."""
-    data = dataclasses.asdict(plan)
-    del data["model_lines"]
+    """The JSON fields of a plan. The `Model:` lines are left out: they are its first warnings.
+    `agent_cap_used` follows `agent_cap`."""
+    fields = dataclasses.asdict(plan)
+    del fields["model_lines"]
+    used = fields.pop("agent_cap_used")
+    data: dict[str, Any] = {}
+    for key, value in fields.items():
+        data[key] = value
+        if key == "agent_cap":
+            data["agent_cap_used"] = used
     data["human"] = {key: value for key, value in data["human"].items() if value is not None}
     return data
 
@@ -453,7 +494,7 @@ def _difference(seconds: float) -> str:
 def larger_cap_note(a: PlanRange, b: PlanRange) -> str | None:
     """Names the rows where the plan with the larger cap has the longer total, as the table shows
     them. None when no row does."""
-    low, high = (a, b) if a.agent_cap < b.agent_cap else (b, a)
+    low, high = (a, b) if a.cap_used < b.cap_used else (b, a)
     rows = [
         name.upper()
         for name in ("p50", "p80", "p90")

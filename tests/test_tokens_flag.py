@@ -373,7 +373,9 @@ class Abbreviations(Run):
         with self.assertRaises(SystemExit) as caught, contextlib.redirect_stderr(err):
             cli.main(["estimate", str(plan), "--t", "turns.jsonl"])
         self.assertEqual(caught.exception.code, 2)
-        self.assertIn("ambiguous option: --t could match --turns, --tokens", err.getvalue())
+        self.assertIn(
+            "ambiguous option: --t could match --tasks, --turns, --tokens", err.getvalue()
+        )
 
     def test_tu_and_to_still_resolve(self):
         args = cli.build_parser().parse_args(["estimate", "--example", "--tu", "x", "--to"])

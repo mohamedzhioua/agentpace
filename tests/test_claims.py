@@ -53,7 +53,7 @@ class Published(unittest.TestCase):
         )
 
     def test_documents_match_the_data(self):
-        for name in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
+        for name in ("README.md", "docs/cli.md", "skills/agentpace/assets/portable-prompt.md"):
             text = (REPO / name).read_text(encoding="utf-8")
             self.assertEqual(claims.apply(text, self.known), text, name)
 

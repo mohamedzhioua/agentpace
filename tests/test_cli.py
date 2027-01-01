@@ -73,7 +73,7 @@ class EstimateCommand(unittest.TestCase):
     def test_example_and_a_plan_together_is_an_error(self):
         code, _, err = self.run_cli("estimate", str(self.plan), "--example")
         self.assertEqual(code, 2)
-        self.assertIn("not both", err)
+        self.assertEqual(err, "agentpace: give one of a plan file, --example or --tasks.\n")
 
     def test_no_plan_says_what_to_give(self):
         code, _, err = self.run_cli("estimate")

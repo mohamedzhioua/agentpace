@@ -230,7 +230,8 @@ class CompareSameTasks(unittest.TestCase):
         return out.getvalue().rsplit("Plan totals on the session clock, side by side:", 1)[1]
 
     def test_a_dated_id_gives_the_canonical_gap_sentence(self):
-        base = self.write("a.json")
+        # At cap 1: the example plan can run 2 tasks at once, so caps 3 and 4 both use 2.
+        base = self.write("a.json", agent_cap=1)
         canonical = self.comparison(base, self.write("b.json", agent_cap=4))
         dated = self.comparison(
             base, self.write("c.json", agent_cap=4, model="claude-opus-5-5-20261001")

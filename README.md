@@ -14,34 +14,27 @@
 With [uv](https://docs.astral.sh/uv/), this needs no install, no clone and no history of your own:
 
 ```bash
-uvx agentpace estimate --example
+uvx agentpace estimate --example --short
 ```
 
 ```text
-<!-- claim:example_output -->
-Plan total on the session clock: P50 1.7 h, P80 3.8 h, P90 5.9 h
+<!-- claim:example_output_short -->
+Plan total on the session clock: P50 1.8 h, P80 3.9 h, P90 5.9 h
 Model: claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
-task          P50        P80        P90  critical  cell (n)
-schema     24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
-api        24 min     61 min      1.7 h      53%  feature x normal x claude-opus-5-5 (n=502)
-ui         24 min     61 min      1.7 h      47%  feature x normal x claude-opus-5-5 (n=502)
-docs         67 s      5 min     11 min      18%  docs x normal x claude-opus-5-5 (n=0)
-review      3 min      8 min     13 min      82%  review x low x claude-opus-5-5 (n=1943)
-
 Critical path: schema -> ui -> review (longest in 47% of simulations)
-Effective parallelism at cap 3: 0.94 (from 51 sessions). Throughput set the total in 75% of simulations.
-Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
-Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
 Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
 
 Warnings:
   - claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
   - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
+Short form. Left out: the task table, effective parallelism, the method and the runs that did not complete. Run it without --short to see them.
 <!-- /claim -->
 ```
+
+The full output, with the task table, is in [docs/cli.md](docs/cli.md#the-full-example).
 
 The plan it estimated is [examples/plan.json](examples/plan.json), where each task is one agent run:
 
@@ -139,7 +132,7 @@ agentpace estimate examples/quote-plan.json --quoted "3 months"
 
 ```text
 <!-- claim:quote_example_output -->
-Plan total on the session clock: P50 3.4 h, P80 7.2 h, P90 11.0 h
+Plan total on the session clock: P50 3.5 h, P80 7.4 h, P90 11.1 h
 Quoted: "3 months" (calendar time, as quoted; unverified, not converted)
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
@@ -153,7 +146,7 @@ tests           42 min      2.0 h      3.5 h      74%  tests x normal x claude-o
 review           3 min      8 min     13 min     100%  review x low x claude-opus-5-5 (n=1943)
 
 Critical path: schema -> importer -> tests -> review (longest in 41% of simulations)
-Effective parallelism at cap 3: 0.94 (from 51 sessions). Throughput set the total in 77% of simulations.
+Effective parallelism at cap 2 (agent_cap is 3, but this plan can run at most 2 tasks at once): 0.91 (from 39 sessions). Throughput set the total in 92% of simulations.
 Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
 Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.

@@ -348,13 +348,46 @@ def _json_document(raw: str | bytes, what: str) -> Any:
         raise ValueError(f"the {what} is not valid JSON") from None
 
 
+ONE_SOURCE = "give one of a plan file, --example or --tasks."
+MODEL_WITHOUT_TASKS = '--model goes with --tasks. In a plan file, write "model".'
+
+
+def _tasks_plan(kinds_text: str, model: str | None) -> dict[str, Any]:
+    """The plan `--tasks` stands for: its kinds, split at commas, as a chain at agent_cap 1, with
+    `--model` as the plan's model. A kind is never guessed, and an id is the kind, then `-2`,
+    `-3` for its later ones. Only the one unknown word is repeated in a refusal."""
+    allowed = schema.enum("task_kind")
+    kinds = [part.strip() for part in kinds_text.split(",")]
+    for kind in kinds:
+        if kind not in allowed:
+            raise ValueError(
+                f"{json.dumps(kind, ensure_ascii=False)} is not a task kind. "
+                f"Kinds: {', '.join(allowed)}."
+            )
+    seen: dict[str, int] = {}
+    tasks: list[dict[str, Any]] = []
+    for kind in kinds:
+        seen[kind] = seen.get(kind, 0) + 1
+        task: dict[str, Any] = {"id": kind if seen[kind] == 1 else f"{kind}-{seen[kind]}"}
+        task["kind"] = kind
+        if tasks:
+            task["depends_on"] = [tasks[-1]["id"]]
+        tasks.append(task)
+    return {"agent_cap": 1, **({} if model is None else {"model": model}), "tasks": tasks}
+
+
+def _plan_document(args: argparse.Namespace) -> Any:
+    """The plan to estimate: from one of a file, stdin, the shipped example or `--tasks`."""
+    if [args.plan is not None, args.example, args.tasks is not None].count(True) != 1:
+        raise ValueError(ONE_SOURCE)
+    if args.tasks is not None:
+        return _tasks_plan(args.tasks, args.model)
+    return _json_document(_plan_source(args), "plan")
+
+
 def _plan_source(args: argparse.Namespace) -> str | bytes:
-    if args.example and args.plan is not None:
-        raise ValueError("give a plan or --example, not both")
     if args.example:
         return paths.example_plan().read_text(encoding="utf-8")
-    if args.plan is None:
-        raise ValueError("give a plan file, - for stdin, or --example")
     if args.plan == "-":
         # Its bytes: the text layer would decode them by the locale, which on Windows is not UTF-8.
         source: str | bytes = getattr(sys.stdin, "buffer", sys.stdin).read()
@@ -444,6 +477,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             "--plan is not an option: give the plan file as the argument, "
             "and name the plan with --plan-name"
         )
+    if args.model is not None and args.tasks is None:
+        raise ValueError(MODEL_WITHOUT_TASKS)
     capacity = None if args.review_capacity is None else _stated_figure(args.review_capacity)
     # Checked before anything is printed, so a refusal leaves stdout and the ledger untouched.
     if not args.record and (args.plan_name is not None or args.revises is not None):
@@ -451,7 +486,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
     revises = None if args.revises is None else _revised_forecast(args.revises)
     pull_requests = _pull_requests(args)
-    document = _json_document(_plan_source(args), "plan")
+    document = _plan_document(args)
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
     unread = estimate.unread_keys(document)
     rows, seed_keys = _pool(args.data)
@@ -470,8 +505,18 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     # Short names and the nearest recorded version, at the plan boundary only (ruling for 0.20).
     reading = model_line.read(model, tasks)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
+    # At the plan boundary, the cap used is what the plan can use (ruling for 0.20, point 3).
     plan, totals = estimate.simulate(
-        model, tasks, cap, args.draws, args.seed, human, unread, reading
+        model,
+        tasks,
+        cap,
+        args.draws,
+        args.seed,
+        human,
+        unread,
+        reading,
+        boundary=True,
+        add_model=estimate.ADD_MODEL if args.tasks is None else estimate.ADD_MODEL_FLAG,
     )
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
@@ -482,12 +527,16 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
         print(output if pull_requests is None else render.with_prs(output, pull_requests))
     else:
-        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
+        idle = caps.line() if caps.shown else None
+        print(render.plan_text(plan, args.quoted, idle, mine, args.short))
         if token_part is not None:
             print(render.tokens_text(token_part))
         # The user's own waits, last, on lines of their own: never part of the total.
         if pull_requests is not None:
             print(f"\n{render.prs_text(pull_requests)}")
+        # Then the notes on --tasks and --short, after everything else. `--json` has neither.
+        for line in render.closing_lines(args.tasks is not None, args.short):
+            print(line)
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -540,8 +589,9 @@ def _gap_notes(
     plans: tuple[estimate.PlanRange, estimate.PlanRange],
 ) -> list[str]:
     """What a gap between two caps rests on, each sentence printed only where it holds. None for
-    equal caps or with no parallelism learned: the data then holds no cap difference to describe."""
-    cap_a, cap_b = plans[0].agent_cap, plans[1].agent_cap
+    equal caps or with no parallelism learned: the data then holds no cap difference to describe.
+    The caps are those the totals used: a plan's cap above what it can run at once is not."""
+    cap_a, cap_b = plans[0].cap_used, plans[1].cap_used
     bucket_a, bucket_b = model.throughput(cap_a), model.throughput(cap_b)
     if cap_a == cap_b or bucket_a is None or bucket_b is None:
         return []
@@ -571,10 +621,10 @@ def cmd_compare(args: argparse.Namespace) -> int:
     human = _human_part(paths.turns_file())
     read_a, read_b = model_line.read(model, tasks_a), model_line.read(model, tasks_b)
     plan_a = estimate.estimate(
-        model, tasks_a, cap_a, args.draws, args.seed, human, unread_a, read_a
+        model, tasks_a, cap_a, args.draws, args.seed, human, unread_a, read_a, boundary=True
     )
     plan_b = estimate.estimate(
-        model, tasks_b, cap_b, args.draws, args.seed, human, unread_b, read_b
+        model, tasks_b, cap_b, args.draws, args.seed, human, unread_b, read_b, boundary=True
     )
     mine = (
         ((), ())
@@ -983,6 +1033,21 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="estimate the example plan that ships with agentpace (examples/plan.json)",
     )
+    estimate_cmd.add_argument(
+        "--tasks",
+        metavar="KINDS",
+        help='task kinds split at commas, such as "feature, feature, review", instead of a plan '
+        "file: they run one after another, at agent_cap 1",
+    )
+    estimate_cmd.add_argument(
+        "--model", help="with --tasks, the model of every task, read as a plan's model"
+    )
+    estimate_cmd.add_argument(
+        "--short",
+        action="store_true",
+        help="leave out the task table, effective parallelism, the method and the runs that did "
+        "not complete; --json ignores it",
+    )
     estimate_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
     estimate_cmd.add_argument(
         "--method", default=estimate.DEFAULT_METHOD, choices=[m.name for m in estimate.METHODS]
@@ -1193,7 +1258,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     claims_cmd = commands.add_parser("claims", help="tie numbers in documents to the data")
     claims_cmd.add_argument(
-        "files", nargs="*", default=["README.md", "skills/agentpace/assets/portable-prompt.md"]
+        "files",
+        nargs="*",
+        default=["README.md", "docs/cli.md", "skills/agentpace/assets/portable-prompt.md"],
     )
     claims_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
     claims_cmd.add_argument("--report", default="docs/backtest.json")

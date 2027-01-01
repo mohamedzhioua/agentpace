@@ -70,5 +70,5 @@ jobs:
           PYTHONPATH: ""
           AGENTPACE_HOME: ${{ runner.temp }}/agentpace-home
         run: |
-          uvx --from . agentpace estimate --example > "$RUNNER_TEMP/example.txt"
-          python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output -->\n(.*?)<!-- /claim -->', open('README.md', encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[1], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the installed --example output differs from the README')" "$RUNNER_TEMP/example.txt"
+          uvx --from . agentpace estimate --example --short > "$RUNNER_TEMP/example.txt"
+          python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output_short -->\n(.*?)<!-- /claim -->', open('README.md', encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[1], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the installed --example output differs from the README')" "$RUNNER_TEMP/example.txt"

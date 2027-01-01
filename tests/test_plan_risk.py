@@ -97,7 +97,8 @@ class PlanRisk(unittest.TestCase):
         # The same cell and numbers as a task built with the written risk, as before 0.12.0, read
         # at the plan boundary as `estimate` reads it (ruling for 0.20, point 1).
         model, tasks = est.fit(self.rows), [est.Task("api", "feature", "high", model=OPUS)]
-        direct = est.estimate(model, tasks, 2, int(DRAWS), reading=model_line.read(model, tasks))
+        reading = model_line.read(model, tasks)
+        direct = est.estimate(model, tasks, 2, int(DRAWS), reading=reading, boundary=True)
         given.pop("idle_cap")
         self.assertEqual(given, json.loads(render.plan_json(direct)))
 

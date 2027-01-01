@@ -241,6 +241,36 @@ Your own runs beside the seed's, by cell (medians of completed runs; the range a
 
 One line per distinct cell the plan names in which you have at least one completed run, in plan order, by the task's own levels as it is looked up (kind, risk after the risk rule, and the model's family when the task has a model), never the broader cell the fit falls back to. Each side counts its completed runs with a duration in that cell and shows their median from 30 runs; under 30, that side reads `n=<runs>, too few to show (need 30)`, on either side, the seed's `n=0` included. A cell where your side counts 0 prints no line. Nothing is computed between the two sides: the range above pools both, as it does without the block, and is not adjusted by it. Every other line is the same with or without it, and `--record` keeps nothing of it.
 
+### The full example
+
+`agentpace estimate --example` estimates [examples/plan.json](../examples/plan.json) on the bundled seed data. Its full output, which `agentpace claims` keeps current:
+
+```text
+<!-- claim:example_output -->
+Plan total on the session clock: P50 1.8 h, P80 3.9 h, P90 5.9 h
+Model: claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
+The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
+Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
+
+task          P50        P80        P90  critical  cell (n)
+schema     24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
+api        24 min     61 min      1.7 h      53%  feature x normal x claude-opus-5-5 (n=502)
+ui         24 min     61 min      1.7 h      47%  feature x normal x claude-opus-5-5 (n=502)
+docs         67 s      5 min     11 min      18%  docs x normal x claude-opus-5-5 (n=0)
+review      3 min      8 min     13 min      82%  review x low x claude-opus-5-5 (n=1943)
+
+Critical path: schema -> ui -> review (longest in 47% of simulations)
+Effective parallelism at cap 2 (agent_cap is 3, but this plan can run at most 2 tasks at once): 0.91 (from 39 sessions). Throughput set the total in 91% of simulations.
+Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
+Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
+
+Warnings:
+  - claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
+  - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
+<!-- /claim -->
+```
+
 ### Tokens
 
 With `--tokens`, two more lines print after the plan's output, past the warnings and one empty line. Tokens are a second target, forecast from the same pre-run fields as the durations; they never predict a duration.
@@ -318,6 +348,7 @@ One JSON object. Every duration is in seconds, as a number.
 | `critical_path` | list of strings | Task ids of the chain that was longest most often. |
 | `critical_path_share` | number, 0 to 1 | Share of simulations in which that chain was the longest. |
 | `agent_cap` | integer | From the plan. |
+| `agent_cap_used` | integer | The cap the total was simulated at: `agent_cap`, or the most tasks the plan can run at once when that is fewer (no task in such a set depends on another, directly or through others). |
 | `effective_parallelism` | number or `null` | The median of total work over elapsed span in past multi-run sessions, grouped by peak concurrency and taken from the nearest group at or below the cap, never above the cap. `null` when there are no multi-run sessions to learn from; one at a time is then assumed. |
 | `parallelism_sessions` | integer | Sessions `effective_parallelism` was learned from. 0 when it is `null`. |
 | `throughput_bound_share` | number, 0 to 1 | Share of simulations in which total work over parallelism, rather than the critical path, set the total. |
@@ -669,11 +700,11 @@ Refreshes the data and the sentences inside the static page from the rows and `b
 agentpace claims [FILE]... [--data PATH]... [--report FILE] [--check]
 ```
 
-Rewrites every number between claim markers (`<!-- claim:name -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's example output and `examples/quote-plan.json`, with `--quoted "3 months"`, for its quoted-timeline example.
+Rewrites every number between claim markers (`<!-- claim:NAME -->...<!-- /claim -->`) from the data and the backtest report. Run it from the repository root, because it estimates `examples/plan.json` for the README's example output and `examples/quote-plan.json`, with `--quoted "3 months"`, for its quoted-timeline example.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `FILE` | `README.md` and `skills/agentpace/assets/portable-prompt.md` | Documents to update. |
+| `FILE` | `README.md`, `docs/cli.md` and `skills/agentpace/assets/portable-prompt.md` | Documents to update. |
 | `--data PATH` | the seed data | A rows file or folder. Repeatable. |
 | `--report` | `docs/backtest.json` | The backtest report the numbers come from. |
 | `--check` | off | Write nothing; exit 1 if any number is stale. |

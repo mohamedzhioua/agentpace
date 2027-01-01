@@ -142,14 +142,23 @@ def _incomplete_breakdown(rows: Sequence[Row]) -> str:
 QUOTE_EXAMPLE = "3 months"
 
 
-def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None) -> str:
-    """The quickstart's real output, so the README cannot show a result the tool would not give."""
+def _example_outputs(
+    rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None
+) -> tuple[str, str]:
+    """The quickstart's real output, in full and with `--short`, so the documents cannot show a
+    result the tool would not give. Read at the plan boundary, as `estimate` reads a plan."""
     if plan_path is None or not plan_path.exists():
-        return ""
+        return "", ""
     tasks, cap = est.tasks_from_json(json.loads(plan_path.read_text(encoding="utf-8")))
     model = est.fit(rows)
-    plan = est.estimate(model, tasks, cap, reading=model_line.read(model, tasks))
-    return "\n" + render.plan_text(plan, quoted) + "\n"
+    plan = est.estimate(model, tasks, cap, reading=model_line.read(model, tasks), boundary=True)
+    short = [render.plan_text(plan, quoted, short=True), *render.closing_lines(False, True)]
+    return "\n" + render.plan_text(plan, quoted) + "\n", "\n" + "\n".join(short) + "\n"
+
+
+def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None) -> str:
+    """The full output alone."""
+    return _example_outputs(rows, plan_path, quoted)[0]
 
 
 def values(
@@ -251,6 +260,8 @@ def values(
         low, high = found["rival_minus_ours"][name]
         return f"{low:+.0f} to {high:+.0f}"
 
+    example_output, example_output_short = _example_outputs(rows, plan_path)
+
     return {
         "runs": f"{data['rows']:,}",
         "completed": f"{data['completed']:,}",
@@ -311,7 +322,8 @@ def values(
         "p90_bound": _p90_bound(rows),
         "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
-        "example_output": _example_output(rows, plan_path),
+        "example_output": example_output,
+        "example_output_short": example_output_short,
         "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),
     }
 

@@ -517,7 +517,10 @@ class Estimate(Home):
 
     def expected_plan(self, rows):
         tasks, cap = est.tasks_from_json(PLAN)
-        return est.estimate(est.fit(rows), tasks, cap, 200, est.DEFAULT_SEED, est.HumanPart())
+        # Read at the plan boundary, as `estimate` reads a plan (ruling for 0.20, point 3).
+        return est.estimate(
+            est.fit(rows), tasks, cap, 200, est.DEFAULT_SEED, est.HumanPart(), boundary=True
+        )
 
     def test_the_bundled_seed_alone_prints_what_it_printed_before(self):
         plan = self.expected_plan(schema.read_dataset([paths.seed_dir()]))
