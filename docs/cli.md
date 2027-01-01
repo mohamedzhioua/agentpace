@@ -202,6 +202,18 @@ stdout: the result, as text or JSON. stderr, with `--record`: `recorded forecast
 
 **Experimental rows.** Without `--data`, the estimate pools the seed data with your local store, so rows you ingested from an experimental adapter (`gemini-cli`, `opencode`, `cline`) take part in it. When any do, one line on stderr says so: `note: N of M rows come from experimental adapters (<names>); they take part in this estimate because they are in your local store. Pass --data to choose the rows.` stdout, the JSON and any recorded forecast are the same with or without it. The seed data holds no experimental rows.
 
+### Reading the output
+
+- **The plan total** is a range, not one number, because agent run times have a long tail and any single number misses most of the time. Half of the simulated plans finish within the P50, eight in ten within the P80 and nine in ten within the P90. Plan on the P80. It is a forecast, not a promise: the [backtest report](backtest.md) shows how often each held.
+- **The session clock** counts agent runs and the gaps between them, each gap up to the idle cap, so a short wait on you sits inside the total and a longer one is clipped at the cap. When your own rows or `--data` take part, an `Idle cap:` line under the total names the cap they were clipped at and says when they do not share one.
+- **The human part** (review, testing, decisions, waiting between agent turns) is not measured, and no allowance for it is added. It stays on its own line, and agentpace never derives it from agent time.
+- **`cell (n)`** is the group of recorded runs a task falls in, by kind, risk and model, and how many runs it holds. **`critical`** is the share of simulations in which the task was on the longest chain of dependent tasks.
+- **Effective parallelism** is work divided by elapsed time, learned from recorded sessions at the plan's agent cap, or at the most tasks the plan can run at once when that is fewer. It can be below 1, because a session's clock includes the time between runs.
+- **`Rows:`** gives the weeks of the completed runs the range was learned from, and the latest week with a completed run of each model the plan names, so you can see how old the data behind a model is.
+- **Warnings** are part of the answer. When a task's cell has no or few recorded runs, one says so, what the range could not use (the kind, the risk level or the model) and where it leaned instead.
+
+The exact form of each line, and when it prints, is below.
+
 The text form starts with the total, the clock note and the human part:
 
 ```text
@@ -341,27 +353,25 @@ The first argument is always a plan file, so a file called `review` is still rea
 
 ```text
 <!-- claim:example_output -->
-Plan total on the session clock: P50 1.8 h, P80 3.9 h, P90 5.9 h
-Model: claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
+Plan total on the session clock: P50 1.8 h, P80 3.8 h, P90 5.7 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task          P50        P80        P90  critical  cell (n)
 schema     24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
-api        24 min     61 min      1.7 h      53%  feature x normal x claude-opus-5-5 (n=502)
-ui         24 min     61 min      1.7 h      47%  feature x normal x claude-opus-5-5 (n=502)
-docs         67 s      5 min     11 min      18%  docs x normal x claude-opus-5-5 (n=0)
-review      3 min      8 min     13 min      82%  review x low x claude-opus-5-5 (n=1943)
+api        24 min     61 min      1.7 h      51%  feature x normal x claude-opus-5-5 (n=502)
+ui         24 min     61 min      1.7 h      49%  feature x normal x claude-opus-5-5 (n=502)
+docs         66 s      3 min      5 min      10%  docs x normal x claude-sonnet-5-5 (n=22)
+review      3 min      8 min     13 min      90%  review x low x claude-opus-5-5 (n=1943)
 
-Critical path: schema -> ui -> review (longest in 47% of simulations)
-Effective parallelism at cap 2 (agent_cap is 3, but this plan can run at most 2 tasks at once): 0.91 (from 39 sessions). Throughput set the total in 91% of simulations.
+Critical path: schema -> ui -> review (longest in 49% of simulations)
+Effective parallelism at cap 2: 0.91 (from 39 sessions). Throughput set the total in 91% of simulations.
 Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
 Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
-Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50.
+Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50, claude-sonnet-5-5 2026-W50.
 
 Warnings:
-  - claude-opus-5-5 has no recorded run for docs, and no other version of its line has one, so this mixes models. Its recorded runs are under: review x low (1943), feature x normal (502), other x normal (274).
-  - cell docs x normal x claude-opus-5-5: n=0. No recorded run has kind docs at risk normal with model claude-opus-5-5. Mean from docs x normal (n=22); residuals pooled from all; interval widened by the spread between models. Recorded models under docs x normal: claude-sonnet-5-5 (22).
+  - cell docs x normal x claude-sonnet-5-5: n=22, effective n=22.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
 <!-- /claim -->
 ```
 
@@ -538,7 +548,7 @@ stdout: `Plan A, the first file:`, then plan A's text exactly as `estimate` prin
   - Same tasks, different groups: `The two caps take their parallelism from different recorded sessions; the gap between the totals rests on those sessions alone.`
   - Same tasks, one group, no session in it above the lower cap: `Both caps use the same recorded sessions, so the totals match; the data cannot tell these caps apart.`
   - Same tasks, one group, a session in it above the lower cap: `Both caps use the same recorded sessions; a session whose parallelism was above a cap counts at that cap, and the gap between the totals rests on that limit alone.`
-  - Different tasks: `The two plans differ in their tasks as well as in agent_cap, so the gap between the totals does not show what the caps alone change; to see that, compare the same tasks at both caps.`
+  - Different tasks: `The two plans differ in their tasks as well as in the cap used, so the gap between the totals does not show what the caps alone change; to see that, compare the same tasks at both caps.`
 
   Equal caps print none of the four, and neither does a comparison with no parallelism learned.
 - After the first of the four, when the plan with the larger cap has the longer total in a row of the table, one more line names those rows: `The larger cap has the longer total at P50, P80 and P90. Only the median parallelism of the recorded sessions is kept from falling as the cap rises, so this can happen; it does not show that more agents slow the same work.`

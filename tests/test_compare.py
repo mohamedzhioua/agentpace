@@ -383,9 +383,9 @@ class Compare(unittest.TestCase):
         )
         self.assertEqual(
             render.TASKS_DIFFER,
-            "The two plans differ in their tasks as well as in agent_cap, so the gap between the "
-            "totals does not show what the caps alone change; to see that, compare the same tasks "
-            "at both caps.",
+            "The two plans differ in their tasks as well as in the cap used, so the gap between "
+            "the totals does not show what the caps alone change; to see that, compare the same "
+            "tasks at both caps.",
         )
         self.assertEqual(
             render.LARGER_CAP_LONGER,

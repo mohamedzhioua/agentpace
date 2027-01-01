@@ -955,7 +955,11 @@ def cmd_claims(args: argparse.Namespace) -> int:
     rows = _dataset(args.data or [str(paths.seed_dir())])
     report_data = json.loads(stored.read_text(encoding="utf-8"))
     known = claims.values(
-        rows, report_data, Path("examples/plan.json"), Path("examples/quote-plan.json")
+        rows,
+        report_data,
+        Path("examples/plan.json"),
+        Path("examples/quote-plan.json"),
+        Path("docs/example-forecast.json"),
     )
     stale = []
     for name in args.files:
@@ -1260,7 +1264,13 @@ def build_parser() -> argparse.ArgumentParser:
     claims_cmd.add_argument(
         "files",
         nargs="*",
-        default=["README.md", "docs/cli.md", "skills/agentpace/assets/portable-prompt.md"],
+        default=[
+            "README.md",
+            "docs/cli.md",
+            "docs/limitations.md",
+            "docs/quoted-timeline.md",
+            "skills/agentpace/assets/portable-prompt.md",
+        ],
     )
     claims_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
     claims_cmd.add_argument("--report", default="docs/backtest.json")

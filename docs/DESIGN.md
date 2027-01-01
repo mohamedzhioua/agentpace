@@ -339,7 +339,7 @@ Audited at the commits cloned on 2026-11-07. Key citations were spot-checked aga
 | Dependencies | typer, pydantic, networkx, others | None at runtime | None | None | None | None |
 | License | Apache-2.0 | MIT | MIT | Apache-2.0 in skill frontmatter, none at repo level | MIT | MIT code, CC0-1.0 data |
 
-What each does better than we plan to, which the README will state:
+What each does better than we plan to. [compare.md](compare.md) states it for readers, with the newer rivals, read on 2027-01-01:
 
 - **agent-estimate:** binds forecasts to receipts so one issued after work started cannot score. Also forecasts token cost, and ships as a pip package and a GitHub Action.
 - **claude-eta:** gives live per-turn ETAs inside a session, with a real walk-forward evaluation on its own history. It also has consent-gated community sharing and a repair-loop detector. Our closest methodological peer.
@@ -714,7 +714,11 @@ Ruled by Fable 5.2 on 2027-01-01 at the highest effort, after an independent ans
 - **From the work order.** A warning counts the keys of a plan that were not read, without their text, in `estimate` and `compare`, in the text and in `--json`. The warning for a `refactor` or `migration` cell with no run names `feature` as the way to the runs, with the count for each task's model. stdout and stderr print a character they cannot encode as a backslash escape.
 - **From the review.** The `Model:` line names `kind x risk` when the risk is not the kind's own. `compare`'s parallelism line names the cap used, or says a side of one task totals its task row. `docs/releasing.md` follows CI. Tasks that share a `refactor` or `migration` warning each get their model's count.
 
-**What did not ship.** `compare` has no `--short` and no `--tasks`. The range of a plan with no model is still too narrow: repairing it waits for a registration. The real job is not recorded here.
+- **The real job.** Forecast `e0a985c7`, recorded by 0.19.3 before the work: P50 3.0 h, P80 6.6 h, P90 9.9 h. The session took 2.2 h on its own clock, inside all three. Two of its six tasks, `review` and `docs`, ran past their own P90. Asked before the work, with no tools and no sight of the code, Claude Opus 5.6 said about 40 minutes of its working time. Everything is in [example-forecast.json](example-forecast.json), with what was changed after the session ended.
+- **The README is half as long.** One sentence, one command, its short output and the film open it. What moved has its own page: [limitations.md](limitations.md), [quoted-timeline.md](quoted-timeline.md), [compare.md](compare.md), and "Reading the output" in [cli.md](cli.md#reading-the-output). `claims` checks each page that holds a generated number, and a test fails if one is missing from its list.
+- **The film.** Two robots in a clock tower, painted by AI, with every word and number drawn from the job's file. It shows the quote and the range one after the other and never sets one against the other.
+
+**What did not ship.** `compare` has no `--short` and no `--tasks`. The range of a plan with no model is still too narrow: repairing it waits for a registration.
 
 ## 12. Sources
 

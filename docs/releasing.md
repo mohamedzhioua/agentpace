@@ -138,13 +138,16 @@ Since the switch, `git grep -n "git+https://github.com/mohamedzhioua/agentpace" 
 
 ## The README on PyPI
 
-PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
+**The film.** Since 0.20.0 the README's first picture is a short film, `scene.webp`, served from the `media` branch so that a clone and the package stay small. Its sources and the steps to make it again are on that branch. Its numbers come from `docs/example-forecast.json`, and a test fails when one of them no longer matches the data: then make the film again. Older versions' PyPI pages load their pictures from `main`, so keep those files.
+
+PyPI renders the README as the project description. Up to 0.19.3 its three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
 
 The README's other relative links do not resolve on PyPI, because PyPI has no repository to resolve them against. That is accepted: the page links the repository, and these targets are one click away there. As of v0.8.4 they are:
 
 - `LICENSE` and `data/LICENSE`
 - `examples/plan.json` and `examples/quote-plan.json` (added in v0.9.0)
 - `docs/verify-adapter.md`
+- `docs/cli.md` and its anchors `#reading-the-output` and `#score`, `docs/compare.md`, `docs/limitations.md`, `docs/quoted-timeline.md` and `docs/example-forecast.json` (added in v0.20.0)
 - `skills/` and `skills/agentpace/assets/portable-prompt.md`
 - `skills/agentpace/SKILL.md`, `skills/pace-estimate/SKILL.md`, `skills/pace-log/SKILL.md`, `skills/pace-share/SKILL.md`
 - `docs/backtest.md` and its anchors `#by-harness`, `#time-split-week-by-week` and `#pooled-for-the-record`

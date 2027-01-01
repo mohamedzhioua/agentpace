@@ -473,7 +473,7 @@ SAME_SESSIONS_LIMITED = (
     "at that cap, and the gap between the totals rests on that limit alone."
 )
 TASKS_DIFFER = (
-    "The two plans differ in their tasks as well as in agent_cap, so the gap between the totals "
+    "The two plans differ in their tasks as well as in the cap used, so the gap between the totals "
     "does not show what the caps alone change; to see that, compare the same tasks at both caps."
 )
 LARGER_CAP_LONGER = (

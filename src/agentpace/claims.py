@@ -161,11 +161,28 @@ def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | N
     return _example_outputs(rows, plan_path, quoted)[0]
 
 
+def _filmed_job(path: Path | None) -> dict[str, str]:
+    """The README film's one real job, read from the file that holds its forecast and score."""
+    if path is None or not path.exists():
+        return {}
+    job = json.loads(path.read_text(encoding="utf-8"))
+    score, tasks = job["score"], job["tasks"]
+    held = ", ".join(f"P{n} {'yes' if score[f'within_p{n}'] else 'no'}" for n in (50, 80, 90))
+    over = [task["id"] for task in tasks if task["actual_s"] > task["p90_s"]]
+    return {
+        "film_quote": job["quote"],
+        "film_actual": render.duration(score["actual_s"]),
+        "film_within": held,
+        "film_over_p90": f"{len(over)} of its {len(tasks)} tasks ({', '.join(over) or 'none'})",
+    }
+
+
 def values(
     rows: Sequence[Row],
     report: dict[str, Any],
     plan_path: Path | None = None,
     quote_plan_path: Path | None = None,
+    filmed_path: Path | None = None,
 ) -> dict[str, str]:
     data = report["dataset"]
     selection = report["selection"]
@@ -261,6 +278,7 @@ def values(
         return f"{low:+.0f} to {high:+.0f}"
 
     example_output, example_output_short = _example_outputs(rows, plan_path)
+    inside = round(report["plans"]["sessions"] * plan["coverage80"] / 100)
 
     return {
         "runs": f"{data['rows']:,}",
@@ -279,6 +297,8 @@ def values(
         "plan_p50": ci(plan["coverage50"], plan_found["coverage50"], unit="%"),
         "plan_p80": ci(plan["coverage80"], plan_found["coverage80"], unit="%"),
         "plan_p90": ci(plan["coverage90"], plan_found["coverage90"], unit="%"),
+        "plan_p80_inside": str(inside),
+        "plan_p80_outside": str(report["plans"]["sessions"] - inside),
         "plan_pinball": ci(plan["pinball"], plan_found["pinball"]),
         "naive_plan_pinball": f"{naive_plan['pinball']:.0f}",
         "plan_mape": f"{plan['mape']:.0f}%",
@@ -325,6 +345,7 @@ def values(
         "example_output": example_output,
         "example_output_short": example_output_short,
         "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),
+        **_filmed_job(filmed_path),
     }
 
 

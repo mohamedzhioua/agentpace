@@ -272,10 +272,10 @@ class CompareSameTasks(unittest.TestCase):
         self.assertEqual(claims._p90_bound(rows), f"claude-code from {mark} to {bound}")
 
 
-class P90BoundReadme(unittest.TestCase):
+class P90BoundPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.page = (REPO / "docs" / "limitations.md").read_text(encoding="utf-8")
         cls.value = claims.values(
             schema.read_dataset([paths.seed_dir()]),
             json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8")),
@@ -284,7 +284,7 @@ class P90BoundReadme(unittest.TestCase):
     def test_the_failed_runs_bullet_carries_the_sentence_and_the_marker(self):
         bullet = next(
             line
-            for line in self.readme.splitlines()
+            for line in self.page.splitlines()
             if line.startswith("- **Failed runs are under-counted.**")
         )
         self.assertIn(
@@ -294,7 +294,7 @@ class P90BoundReadme(unittest.TestCase):
         )
 
     def test_its_values_sit_only_inside_markers(self):
-        unmarked = claims._MARKER.sub("", self.readme)
+        unmarked = claims._MARKER.sub("", self.page)
         self.assertNotIn(self.value, unmarked)
         for part in self.value.split("; "):
             with self.subTest(part=part):
