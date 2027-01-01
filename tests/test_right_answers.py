@@ -128,9 +128,27 @@ class MixedModels(unittest.TestCase):
         self.assertEqual(warnings(self.model, tasks)[0], MIXED)
 
     def test_the_range_does_not_move(self):
-        plan = estimate.estimate(self.model, [estimate.Task("a", "feature")], 1, draws=200)
-        cell = self.model.locate({"task_kind": "feature", "risk": "normal", "model": None})
-        self.assertEqual((plan.tasks[0].cell, plan.tasks[0].n), (cell.label, cell.n))
+        """The quantiles are those agentpace 0.19.3 gave for these rows and this plan."""
+        tasks = [
+            estimate.Task("a", "feature"),
+            estimate.Task("b", "feature", depends_on=("a",)),
+            estimate.Task("c", "docs", depends_on=("a",)),
+            estimate.Task("r", "review", risk="low", depends_on=("b", "c")),
+        ]
+        expected = {
+            "plan": (970.4751072364968, 1059.974365749249, 1115.6661334643359),
+            "a": (387.9417134340217, 433.32240832238125, 458.3122818652021),
+            "b": (387.9417134340217, 433.32240832238125, 458.3122818652021),
+            "c": (63.388405687440155, 79.61567198900336, 87.88532628828145),
+            "r": (122.67239481430198, 151.45956954734666, 166.8058114277667),
+        }
+        for boundary in (False, True):
+            plan = estimate.estimate(self.model, tasks, 2, draws=400, seed=1, boundary=boundary)
+            self.assertEqual(plan.warnings[0], MIXED)
+            for name, found in (("plan", plan), *((t.id, t) for t in plan.tasks)):
+                for q, value in zip(("p50", "p80", "p90"), expected[name], strict=True):
+                    with self.subTest(boundary=boundary, name=name, q=q):
+                        self.assertAlmostEqual(getattr(found, q), value, places=6)
 
 
 class Temp(unittest.TestCase):

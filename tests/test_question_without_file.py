@@ -358,7 +358,10 @@ class Tasks(Temp):
         plan = self.file_plan(OPUS)
         cases = [
             (("--tasks", "feature, bug"), f'"bug" is not a task kind. {KINDS}'),
-            (("--tasks", "feature,,review"), f'"" is not a task kind. {KINDS}'),
+            (
+                ("--tasks", "feature,,review"),
+                f"entry 2 of --tasks is not a task kind. {KINDS}",
+            ),
             (("--tasks", "Feature"), f'"Feature" is not a task kind. {KINDS}'),
             ((), "give one of a plan file, --example or --tasks."),
             ((plan, "--example"), "give one of a plan file, --example or --tasks."),

@@ -8,6 +8,7 @@ import errno
 import io
 import json
 import os
+import re
 import sys
 from collections.abc import Sequence
 from contextlib import suppress
@@ -350,20 +351,30 @@ def _json_document(raw: str | bytes, what: str) -> Any:
 
 ONE_SOURCE = "give one of a plan file, --example or --tasks."
 MODEL_WITHOUT_TASKS = '--model goes with --tasks. In a plan file, write "model".'
+TASKS_TWICE = "give --tasks once, with the kinds split at commas."
+MODEL_TWICE = "give --model once."
+# What a refusal may repeat of --tasks: one short word, never a sentence pasted by mistake.
+_ONE_WORD = re.compile(r"[A-Za-z0-9_-]{1,40}")
+
+
+def _once(given: list[str] | None, refusal: str) -> str | None:
+    """The value of an option that may be given once; argparse alone would keep only the last."""
+    if given is not None and len(given) > 1:
+        raise ValueError(refusal)
+    return None if given is None else given[0]
 
 
 def _tasks_plan(kinds_text: str, model: str | None) -> dict[str, Any]:
     """The plan `--tasks` stands for: its kinds, split at commas, as a chain at agent_cap 1, with
     `--model` as the plan's model. A kind is never guessed, and an id is the kind, then `-2`,
-    `-3` for its later ones. Only the one unknown word is repeated in a refusal."""
+    `-3` for its later ones. A refusal repeats an entry only when it is one short word, and
+    otherwise gives its number."""
     allowed = schema.enum("task_kind")
     kinds = [part.strip() for part in kinds_text.split(",")]
-    for kind in kinds:
+    for number, kind in enumerate(kinds, start=1):
         if kind not in allowed:
-            raise ValueError(
-                f"{json.dumps(kind, ensure_ascii=False)} is not a task kind. "
-                f"Kinds: {', '.join(allowed)}."
-            )
+            entry = f'"{kind}"' if _ONE_WORD.fullmatch(kind) else f"entry {number} of --tasks"
+            raise ValueError(f"{entry} is not a task kind. Kinds: {', '.join(allowed)}.")
     seen: dict[str, int] = {}
     tasks: list[dict[str, Any]] = []
     for kind in kinds:
@@ -443,7 +454,7 @@ def _revised_forecast(ref: str) -> str:
 
 
 def _token_part(
-    rows: Sequence[schema.Row], tasks: Sequence[estimate.Task], args: argparse.Namespace
+    rows: Sequence[schema.Row], reading: model_line.Reading, args: argparse.Namespace
 ) -> render.TokenPart:
     """What `--tokens` adds: the token range, or why none is given. Its own fit and its own random
     stream, so the duration range is the same with or without the flag."""
@@ -451,12 +462,14 @@ def _token_part(
     if recorded < estimate.MIN_ROWS:
         return render.TokenPart(recorded=recorded)
     model = tokens.fit(rows)
-    mixed = tokens.mixed_counts(model, rows, tasks)
+    # Its own stand-ins, from its own fit: the durations may use a method with no model level.
+    used = model_line.read(model, reading.tasks).used
+    mixed = tokens.mixed_counts(model, rows, used)
     if mixed:
         return render.TokenPart(mixed=tuple(mixed))
     return render.TokenPart(
-        found=tokens.range_from(model, tasks, args.seed, args.draws),
-        same_cells=args.method == tokens.METHOD and not args.use_size,
+        found=tokens.range_from(model, used, args.seed, args.draws),
+        same_cells=args.method == tokens.METHOD and not args.use_size and used == reading.used,
     )
 
 
@@ -477,8 +490,10 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             "--plan is not an option: give the plan file as the argument, "
             "and name the plan with --plan-name"
         )
+    args.tasks = _once(args.tasks, TASKS_TWICE)
     if args.model is not None and args.tasks is None:
         raise ValueError(MODEL_WITHOUT_TASKS)
+    args.model = _once(args.model, MODEL_TWICE)
     capacity = None if args.review_capacity is None else _stated_figure(args.review_capacity)
     # Checked before anything is printed, so a refusal leaves stdout and the ledger untouched.
     if not args.record and (args.plan_name is not None or args.revises is not None):
@@ -520,9 +535,9 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     )
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
-    # Both they and the tokens are of the cells the durations were looked up in.
+    # They are of the cells the durations were looked up in.
     mine = () if args.data or args.example else own.beside(reading.used, rows, seed_keys)
-    token_part = _token_part(rows, reading.used, args) if args.tokens else None
+    token_part = _token_part(rows, reading, args) if args.tokens else None
     if args.json:
         output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
         print(output if pull_requests is None else render.with_prs(output, pull_requests))
@@ -1039,12 +1054,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     estimate_cmd.add_argument(
         "--tasks",
+        action="append",  # so a second one is refused, never read in place of the first
         metavar="KINDS",
         help='task kinds split at commas, such as "feature, feature, review", instead of a plan '
         "file: they run one after another, at agent_cap 1",
     )
     estimate_cmd.add_argument(
-        "--model", help="with --tasks, the model of every task, read as a plan's model"
+        "--model",
+        action="append",
+        help="with --tasks, the model of every task, read as a plan's model",
     )
     estimate_cmd.add_argument(
         "--short",

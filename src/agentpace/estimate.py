@@ -34,7 +34,7 @@ import math
 import random
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -511,6 +511,9 @@ class Task:
     # True when the written model was read as its public family, to say so in a warning.
     # Left out of equality: it changes no lookup, so `compare` still sees the same tasks.
     model_as_family: bool = field(default=False, compare=False)
+    # The model as the plan spells it, for `model_line.read`: a short name such as `gpt-6-2-sol`
+    # loses its line in its family. None when not known. Left out of equality as well.
+    model_written: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -524,7 +527,8 @@ class TaskRange:
     n_eff: float
     criticality: float
     # The model the plan asked for, as read, and the one whose cell was used: another version of
-    # its line when the asked one has no run there (ruling for 0.20, point 1). None for no model.
+    # its line when the asked one has no run there (ruling for 0.20, point 1). None for no model;
+    # `model_used` is None too when the lookup stopped at a broader level than the model.
     model_asked: str | None = None
     model_used: str | None = None
 
@@ -622,13 +626,20 @@ def topological_order(tasks: Sequence[Task]) -> list[Task]:
     return order
 
 
-def most_at_once(tasks: Sequence[Task]) -> int:
+def most_at_once(tasks: Sequence[Task], cap: int | None = None) -> int:
     """The most tasks of a plan that can run at once: the largest set in which none depends on
     another, directly or through others. By Dilworth's theorem that is the number of tasks less
-    the largest matching of each task with one that waits on it, directly or not."""
+    the largest matching of each task with one that waits on it, directly or not. With `cap`, the
+    smaller of the two, and no matching when a layer of the plan already holds `cap` tasks."""
     order = topological_order(tasks)
-    if sum(1 for task in order if not task.depends_on) == len(order):
-        return len(order)
+    layer: dict[str, int] = {}
+    for task in order:
+        layer[task.id] = max((layer[dependency] + 1 for dependency in task.depends_on), default=0)
+    # Tasks of one layer never wait on each other, so the widest layer can run at once.
+    widest = max(Counter(layer.values()).values(), default=0)
+    enough = len(order) if cap is None else min(cap, len(order))
+    if widest >= enough:
+        return enough
     index = {task.id: position for position, task in enumerate(order)}
     # waiting[i]: a bit for each task that waits on task i, directly or through others.
     waiting = [0] * len(order)
@@ -636,40 +647,61 @@ def most_at_once(tasks: Sequence[Task]) -> int:
         below = waiting[index[task.id]] | 1 << index[task.id]
         for dependency in set(task.depends_on):
             waiting[index[dependency]] |= below
-    return len(order) - _matching(waiting)
+    return min(enough, len(order) - _matching(waiting))
+
+
+def _bits(mask: int) -> Iterator[int]:
+    """The positions of the bits set in `mask`, lowest first."""
+    while mask:
+        bit = mask & -mask
+        mask ^= bit
+        yield bit.bit_length() - 1
 
 
 def _matching(edges: Sequence[int]) -> int:
-    """The size of a largest matching from each left node to the right nodes set in its bits,
-    grown one shortest augmenting path at a time."""
+    """The size of a largest matching from each left node to the right nodes set in its bits, by
+    Hopcroft and Karp: each round finds the shortest augmenting paths and takes as many of them
+    as share no node, so few rounds are needed."""
     owner: dict[int, int] = {}  # right node -> the left node it is matched with
     held: dict[int, int] = {}  # left node -> its right node
-    for start in range(len(edges)):
-        reached: dict[int, int] = {}  # right node -> the left node it was reached from
-        frontier, seen, free = [start], 0, None
-        while frontier and free is None:
-            following = []
+    free = (1 << len(edges)) - 1  # the right nodes matched with none
+    while True:
+        starts = [left for left in range(len(edges)) if left not in held]
+        layers: list[int] = []  # the right nodes first reached at each step of a path
+        frontier, unseen = starts, (1 << len(edges)) - 1
+        while frontier:
+            fresh = 0
             for left in frontier:
-                fresh = edges[left] & ~seen
-                seen |= fresh
-                while fresh and free is None:
-                    bit = fresh & -fresh
-                    fresh ^= bit
-                    right = bit.bit_length() - 1
-                    reached[right] = left
-                    if right in owner:
-                        following.append(owner[right])
-                    else:
-                        free = right
-                if free is not None:
+                fresh |= edges[left]
+            fresh &= unseen
+            unseen ^= fresh
+            layers.append(fresh)
+            if fresh & free:
+                break
+            frontier = [owner[right] for right in _bits(fresh)]
+        else:  # no path ends at a free right node: the matching is a largest one
+            return len(held)
+        layers[-1] &= free
+        for start in starts:
+            lefts: list[int] = [start]
+            rights: list[int] = []
+            while lefts:
+                depth = len(lefts) - 1
+                options = edges[lefts[-1]] & layers[depth]
+                if not options:  # a dead end: step back
+                    lefts.pop()
+                    if rights:
+                        rights.pop()
+                    continue
+                bit = options & -options
+                layers[depth] ^= bit  # a round tries each right node once
+                rights.append(bit.bit_length() - 1)
+                if depth == len(layers) - 1:  # free: flip the path back to `start`
+                    free ^= bit
+                    for left, right in zip(lefts, rights, strict=True):
+                        owner[right], held[left] = left, right
                     break
-            frontier = following
-        while free is not None:  # flip the path back to `start`, which held no right node
-            left = reached[free]
-            previous = held.get(left)
-            owner[free], held[left] = left, free
-            free = previous
-    return len(held)
+                lefts.append(owner[rights[-1]])
 
 
 def _clamped_exp(value: float) -> float:
@@ -737,6 +769,22 @@ def _feature_way_out(model: Model, task: Task, cell: Located, models: Sequence[s
         f" The rows record implementation work of any kind as feature{count}. "
         "Give the task kind feature to use them."
     )
+
+
+def model_cell(model: Model, task: Task) -> tuple[str, ...] | None:
+    """The key of the finest cell of the task's lookup, its model's. None when the lookup cannot
+    get that far: the method's cells have no model level, or the task leaves a level out, as one
+    with no size does under `--use-size`."""
+    query = {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
+    key = tuple(value for name in model.path if (value := query[name]) is not None)
+    return key if "model" in model.path and len(key) == len(model.path) else None
+
+
+def _model_used(model: Model, task: Task) -> str | None:
+    """The model whose cell the task's lookup ended at, with runs or without; None when the
+    lookup stopped above the model level."""
+    key = model_cell(model, task)
+    return task.model if key is not None and key[:-1] in model.nodes else None
 
 
 def cell_name(task: Task) -> str:
@@ -921,7 +969,9 @@ def simulate(
     The random draws are the same with or without `boundary`: only the cap they are read at and
     the total of a plan of one task change."""
     if reading is not None:
-        if [task.id for task in reading.tasks] != [task.id for task in tasks]:
+        # The spelling is left out of a task's equality, and the reading depends on it.
+        made_from = [(task, task.model_written) for task in reading.source]
+        if made_from != [(task, task.model_written) for task in tasks]:
             raise ValueError("the reading is of another plan")
         tasks = reading.tasks
     used = {task.id: task for task in (tasks if reading is None else reading.used)}
@@ -932,7 +982,7 @@ def simulate(
     if draws < 100:
         raise ValueError("draws must be at least 100")
     order = [used[task.id] for task in topological_order(tasks)]
-    cap = min(agent_cap, most_at_once(tasks)) if boundary else agent_cap
+    cap = most_at_once(tasks, agent_cap) if boundary else agent_cap
     one_task = boundary and len(tasks) == 1
     rng = random.Random(seed)
     located = {
@@ -1025,7 +1075,7 @@ def simulate(
                 n_eff=cell.n_eff,
                 criticality=critical[task.id] / draws,
                 model_asked=task.model,
-                model_used=used[task.id].model,
+                model_used=_model_used(model, used[task.id]),
             )
         )
     path, path_count = max(paths.items(), key=lambda item: (item[1], item[0]))
@@ -1140,6 +1190,7 @@ def tasks_from_json(document: Any, use_risk: bool = False) -> tuple[list[Task], 
                 depends_on=tuple(str(dependency) for dependency in dependencies),
                 risk_given=given,
                 model_as_family=as_family,
+                model_written=written,
             )
         )
     return tasks, cap

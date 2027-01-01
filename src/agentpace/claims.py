@@ -149,9 +149,17 @@ def _example_outputs(
     result the tool would not give. Read at the plan boundary, as `estimate` reads a plan."""
     if plan_path is None or not plan_path.exists():
         return "", ""
-    tasks, cap = est.tasks_from_json(json.loads(plan_path.read_text(encoding="utf-8")))
+    document = json.loads(plan_path.read_text(encoding="utf-8"))
+    tasks, cap = est.tasks_from_json(document)
     model = est.fit(rows)
-    plan = est.estimate(model, tasks, cap, reading=model_line.read(model, tasks), boundary=True)
+    plan = est.estimate(
+        model,
+        tasks,
+        cap,
+        unread=est.unread_keys(document),
+        reading=model_line.read(model, tasks),
+        boundary=True,
+    )
     short = [render.plan_text(plan, quoted, short=True), *render.closing_lines(False, True)]
     return "\n" + render.plan_text(plan, quoted) + "\n", "\n" + "\n".join(short) + "\n"
 

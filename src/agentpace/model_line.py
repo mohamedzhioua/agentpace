@@ -19,7 +19,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from agentpace import ingest
-from agentpace.estimate import Model, Task, cell_name, two_models
+from agentpace.estimate import Model, Task, cell_name, model_cell, two_models
 
 Version = tuple[int, ...]
 
@@ -27,6 +27,9 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)*")
 # A short name: letters and digits, with spaces, dots, underscores or hyphens between them.
 _SHORT = re.compile(r"[a-z0-9 ._-]+")
 _TOKEN = re.compile(r"[a-z]+|\d+")
+# A spelling whose numbers stand together, each of one or two digits: a version, and no date or
+# build number, as `claude-opus-5-5-20261001` and `gpt-6-sol-2026-10-01` have.
+_VERSION_ONLY = re.compile(r"[^0-9]+(?:0|[1-9][0-9]?)(?:[ ._-]+(?:0|[1-9][0-9]?))*[^0-9]*")
 
 
 def parse(name: str) -> tuple[str, Version] | None:
@@ -109,6 +112,8 @@ def read_name(written: str, recorded: Collection[str]) -> tuple[str, bool] | Non
     tokens = _TOKEN.findall(lowered)
     words = [token for token in tokens if not token.isdigit()]
     version = tuple(int(token) for token in tokens if token.isdigit())
+    while len(version) > 1 and version[-1] == 0:  # 5.6.0 is 5.6: a missing place reads as 0
+        version = version[:-1]
     lines: dict[str, list[tuple[Version, str]]] = {}
     for name in sorted(recorded):
         parsed = parse(name)
@@ -129,12 +134,29 @@ def read_name(written: str, recorded: Collection[str]) -> tuple[str, bool] | Non
     return None if built is None else (built, False)
 
 
+def _asked(task: Task, recorded: Collection[str]) -> tuple[Task, bool]:
+    """The task with a short name written out, and whether the name gave no version. The name is
+    read as the plan spells it, before its public family: the family of `gpt-6-2-sol` is `gpt-6`,
+    which is another line. A dated or longer name is read by its family, as before."""
+    written = task.model_written
+    if task.model_as_family and written is not None and _VERSION_ONLY.fullmatch(written.lower()):
+        found = read_name(written, recorded)
+        if found is not None and found[0] != task.model:
+            return replace(task, model=found[0], model_as_family=False, model_written=None), False
+    found = None if task.model is None else read_name(task.model, recorded)
+    if found is None:
+        return replace(task, model_written=None), False
+    return replace(task, model=found[0], model_written=None), found[1]
+
+
 @dataclass(frozen=True)
 class Reading:
-    """A plan's tasks as the plan boundary reads them. `tasks` have short names written out;
-    `used` are the same tasks with the model each is looked up under; `lines` are the sentences
-    that say so, in plan order, for the `Model:` line and the first warnings."""
+    """A plan's tasks as the plan boundary reads them. `source` are the tasks it was made from, as
+    given; `tasks` have short names written out; `used` are the same tasks with the model each is
+    looked up under; `lines` are the sentences that say so, in plan order, for the `Model:` line
+    and the first warnings."""
 
+    source: tuple[Task, ...]
     tasks: tuple[Task, ...]
     used: tuple[Task, ...]
     lines: tuple[str, ...]
@@ -182,28 +204,30 @@ def _no_stand_in(model: Model, asked: str, tasks: Sequence[Task]) -> str:
 
 
 def read(model: Model, tasks: Sequence[Task]) -> Reading:
-    """Read a plan's model names and find each task's stand-in, against the fitted rows. A method
-    whose cells do not reach the model looks none up, so it gets no stand-in."""
+    """Read a plan's model names and find each task's stand-in, against the fitted rows. A task
+    whose lookup cannot reach the model gets no stand-in and no sentence, and neither does one
+    whose stand-in has no run at the task's size: the range would be no model's."""
     recorded = {name for _, _, name in model.cells}
-    looks_up_model = "model" in model.path
-    names: dict[str, tuple[str, bool] | None] = {}
     groups: dict[tuple[str, ...], list[Task]] = {}
     read_tasks: list[Task] = []
     used_tasks: list[Task] = []
     for task in tasks:
-        asked = task.model
-        if asked is not None:
-            found = names.setdefault(asked, read_name(asked, recorded))
-            if found is not None:
-                if found[1]:
-                    groups.setdefault(("name", asked, found[0]), [])
-                asked = found[0]
-        used = stand_in(model.cells, task.kind, task.risk, asked) if looks_up_model else None
-        if looks_up_model and asked is not None and _without_run(model, task, asked):
-            groups.setdefault(("used", asked, used or ""), []).append(task)
-        read_tasks.append(replace(task, model=asked))
-        used_tasks.append(replace(task, model=used or asked))
-    return Reading(tuple(read_tasks), tuple(used_tasks), tuple(_lines(model, groups)))
+        asked, no_version = _asked(task, recorded)
+        used = None
+        if no_version:
+            groups.setdefault(("name", task.model or "", asked.model or ""), [])
+        if asked.model is not None and model_cell(model, asked) is not None:
+            used = stand_in(model.cells, asked.kind, asked.risk, asked.model)
+            if (
+                used is not None
+                and model_cell(model, replace(asked, model=used)) not in model.nodes
+            ):
+                used = None  # its runs are at other sizes, so the lookup would not end at them
+            elif _without_run(model, asked, asked.model):
+                groups.setdefault(("used", asked.model, used or ""), []).append(asked)
+        read_tasks.append(asked)
+        used_tasks.append(asked if used is None else replace(asked, model=used))
+    return Reading(tuple(tasks), tuple(read_tasks), tuple(used_tasks), tuple(_lines(model, groups)))
 
 
 def _without_run(model: Model, task: Task, asked: str) -> bool:

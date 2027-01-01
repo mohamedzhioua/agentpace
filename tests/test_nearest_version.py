@@ -263,12 +263,17 @@ class Lines(unittest.TestCase):
         self.assertEqual(plan.model_last_week, {OPUS: "2026-W10"})
 
     def test_one_run_of_the_asked_model_stops_the_rule(self):
-        tasks = [task("a", "bugfix", OPUS), task("o", "other", "gpt-6-sol")]
-        reading = model_line.read(self.model, tasks)
+        """docs holds six runs of claude-opus-5-3, an earlier version that stands in for
+        claude-opus-5-5 until the cell has exactly one run of its own."""
+        tasks = [task("a", "docs", OPUS)]
+        self.assertEqual(model_line.read(self.model, tasks).used[0].model, "claude-opus-5-3")
+        model = est.fit([*rows(), *cell_rows(OPUS, "docs", "normal", 1, 300, 0xB00)])
+        self.assertEqual(model.cells[("docs", "normal", OPUS)][0], 1)
+        reading = model_line.read(model, tasks)
         self.assertEqual((reading.used, reading.lines), (tuple(tasks), ()))
-        plan = self.plan(tasks)
-        self.assertEqual(plan, est.estimate(self.model, tasks, 2, draws=200, seed=1))
-        self.assertEqual(plan.tasks[1].cell, "other x normal x gpt-6-sol")
+        plan = est.estimate(model, tasks, 2, draws=200, seed=1, reading=reading)
+        self.assertEqual(plan, est.estimate(model, tasks, 2, draws=200, seed=1))
+        self.assertEqual((plan.tasks[0].cell, plan.tasks[0].n), (f"docs x normal x {OPUS}", 1))
 
     def test_a_task_with_no_model_or_a_model_with_no_line_is_looked_up_as_before(self):
         tasks = [task("a", "feature", None), task("b", "feature", "mystery")]
