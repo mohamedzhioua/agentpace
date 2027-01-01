@@ -17,8 +17,8 @@ With [uv](https://docs.astral.sh/uv/) you can try it now. No install, no clone, 
 uvx agentpace estimate --example --short
 ```
 
-```text
 <!-- claim:example_output_short -->
+```text
 Plan total on the session clock: P50 1.8 h, P80 3.8 h, P90 5.7 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
@@ -29,8 +29,8 @@ Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this pla
 Warnings:
   - cell docs x normal x claude-sonnet-5-5: n=22, effective n=22.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
 Short form. Left out: the task table, effective parallelism, the method and the runs that did not complete. Run it without --short to see them.
-<!-- /claim -->
 ```
+<!-- /claim -->
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/mohamedzhioua/agentpace/media/scene.jpg">

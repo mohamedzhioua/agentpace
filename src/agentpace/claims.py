@@ -169,6 +169,12 @@ def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | N
     return _example_outputs(rows, plan_path, quoted)[0]
 
 
+def _boxed(output: str) -> str:
+    """An output in its own fence, so that the claim's markers stand outside it: inside, GitHub
+    and PyPI show them to the reader."""
+    return f"\n```text{output}```\n" if output else ""
+
+
 def _filmed_job(path: Path | None) -> dict[str, str]:
     """The README film's one real job, read from the file that holds its forecast and score."""
     if path is None or not path.exists():
@@ -350,9 +356,9 @@ def values(
         "p90_bound": _p90_bound(rows),
         "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
-        "example_output": example_output,
-        "example_output_short": example_output_short,
-        "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),
+        "example_output": _boxed(example_output),
+        "example_output_short": _boxed(example_output_short),
+        "quote_example_output": _boxed(_example_output(rows, quote_plan_path, QUOTE_EXAMPLE)),
         **_filmed_job(filmed_path),
     }
 

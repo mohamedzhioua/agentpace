@@ -6,8 +6,8 @@ Suppose someone has called a customer-import feature "a 3-month project". The sk
 agentpace estimate examples/quote-plan.json --quoted "3 months"
 ```
 
-```text
 <!-- claim:quote_example_output -->
+```text
 Plan total on the session clock: P50 3.5 h, P80 7.4 h, P90 11.1 h
 Quoted: "3 months" (calendar time, as quoted; unverified, not converted)
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
@@ -29,7 +29,7 @@ Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this pla
 
 Warnings:
   - cell tests x normal x claude-opus-5-5: n=3, effective n=3.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
-<!-- /claim -->
 ```
+<!-- /claim -->
 
 The quote is calendar time, as quoted, and nothing has checked it. The range is built from measured agent runs on the session clock, which counts the gaps between runs up to the idle cap. The human part is stated apart, on its own line, and no allowance for it is added to either. The quote is shown beside the range, never converted or set against it.

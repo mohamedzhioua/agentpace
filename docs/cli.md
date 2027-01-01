@@ -354,8 +354,8 @@ The first argument is always a plan file, so a file called `review` is still rea
 
 `agentpace estimate --example` estimates [examples/plan.json](../examples/plan.json) on the bundled seed data. Its full output, which `agentpace claims` keeps current:
 
-```text
 <!-- claim:example_output -->
+```text
 Plan total on the session clock: P50 1.8 h, P80 3.8 h, P90 5.7 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
@@ -375,8 +375,8 @@ Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this pla
 
 Warnings:
   - cell docs x normal x claude-sonnet-5-5: n=22, effective n=22.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
-<!-- /claim -->
 ```
+<!-- /claim -->
 
 ### Tokens
 

@@ -396,6 +396,16 @@ class Documents(unittest.TestCase):
         self.assertIn("agentpace estimate --example --short >", workflow)
         self.assertIn("claim:example_output_short", workflow)
 
+    def test_no_marker_shows_inside_a_box(self):
+        """A claim's marker is a comment: outside a fence nobody sees it, inside one everybody."""
+        for path in [REPO / "README.md", *sorted((REPO / "docs").glob("*.md"))]:
+            fenced = False
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if line.lstrip().startswith("```"):
+                    fenced = not fenced
+                elif fenced and "claim:" in line:
+                    self.assertFalse(line.startswith("<!--"), f"{path.name}:{number}")
+
     def test_the_release_check_follows_ci(self):
         """docs/releasing.md runs the short example and compares it with the README's own claim,
         as CI does: its one-liner, run as written, passes on what the command prints."""
