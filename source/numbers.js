@@ -1,0 +1,25 @@
+// Written by make_numbers.py from docs/example-forecast.json
+window.N = {
+ "actual": "2.2 h",
+ "actual_s": 7822,
+ "command": "agentpace estimate plan.json --record",
+ "human": "Human part (review, testing, decisions, waiting between agent turns): not measured.",
+ "inside": 52,
+ "job": "The job: building this release of agentpace itself.",
+ "outside": 12,
+ "p50": "3.0 h",
+ "p50_s": 10859.6,
+ "p80": "6.6 h",
+ "p80_s": 23667.3,
+ "p90": "9.9 h",
+ "p90_s": 35665.4,
+ "question": "How long will this take?",
+ "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",
+ "runs": "5,384",
+ "score": "agentpace score <id> --session <ref>",
+ "sessions": 64,
+ "stamp": "INSIDE THE P80",
+ "total": "Plan total on the session clock: P50 3.0 h, P80 6.6 h, P90 9.9 h",
+ "within": "Within: P50 yes, P80 yes, P90 yes",
+ "within80": true
+};
