@@ -22,6 +22,8 @@ TASKS = [
     {"id": "docs", "kind": "docs", "depends_on": ["api"]},
     {"id": "review", "kind": "review", "depends_on": ["api", "ui"]},
 ]
+# Six tasks side by side, so caps up to 6 are all used (ruling for 0.20, point 3).
+WIDE = [{"id": f"part-{index}", "kind": "feature"} for index in range(6)]
 # Words the rulings keep away from the human part and the plan total.
 RULED = ("agent time", "not included", "left out", "excluded")
 # Every sentence a comparison can print about what a gap between caps rests on.
@@ -221,7 +223,8 @@ class Compare(unittest.TestCase):
         side = json.loads(standalone)
         self.assertEqual(
             table[7],
-            f"agent_cap 4: effective parallelism {side['effective_parallelism']:.2f}, "
+            # The plan can run at most 2 tasks at once: the figure is cap 2's, and says so.
+            f"agent_cap 4, cap 2 used: effective parallelism {side['effective_parallelism']:.2f}, "
             f"from {side['parallelism_sessions']} sessions",
         )
         self.assertTrue(table[6].startswith("agent_cap 1: effective parallelism "))
@@ -231,8 +234,8 @@ class Compare(unittest.TestCase):
         # Above the highest recorded peak, both caps read the last group.
         self.assertIs(model.throughput(5), model.throughput(6))
         self.assertLessEqual(model.throughput(5).values[-1], 5)
-        a = self.write_plan("a.json", plan(5))
-        b = self.write_plan("b.json", plan(6))
+        a = self.write_plan("a.json", plan(5, WIDE))
+        b = self.write_plan("b.json", plan(6, WIDE))
         out, shown = self.assert_sides_match(a, b, "--data", str(self.data), *DRAWS)
         for key in ("p50", "p80", "p90", "effective_parallelism", "parallelism_sessions"):
             self.assertEqual(shown["a"][key], shown["b"][key])
@@ -243,8 +246,8 @@ class Compare(unittest.TestCase):
         self.assertEqual(table[5].split(), ["agent_cap", "5", "6"])
 
     def test_the_same_tasks_in_another_order_are_the_same_tasks(self):
-        a = self.write_plan("a.json", plan(5))
-        b = self.write_plan("b.json", plan(6, TASKS[::-1]))
+        a = self.write_plan("a.json", plan(5, WIDE))
+        b = self.write_plan("b.json", plan(6, WIDE[::-1]))
         code, out, err = self.run_cli("compare", a, b, "--data", str(self.data), *DRAWS)
         self.assertEqual(code, 0, err)
         self.assertEqual(self.table(out).splitlines()[-2], render.SAME_SESSIONS)
@@ -263,8 +266,8 @@ class Compare(unittest.TestCase):
         self.assertNotIn(render.SAME_SESSIONS, out)
 
     def test_different_tasks_on_one_group(self):
-        a = self.write_plan("a.json", plan(5, TASKS[:3]))
-        b = self.write_plan("b.json", plan(6))
+        a = self.write_plan("a.json", plan(5, WIDE[:5]))
+        b = self.write_plan("b.json", plan(6, WIDE))
         out, shown = self.assert_sides_match(a, b, "--data", str(self.data), *DRAWS)
         self.assertEqual(self.table(out).splitlines()[-2], render.TASKS_DIFFER)
         self.assertNotIn(render.SAME_SESSIONS, out)
@@ -329,7 +332,7 @@ class Compare(unittest.TestCase):
             table[6:8],
             [
                 "agent_cap 1: effective parallelism not learned yet, from 0 sessions",
-                "agent_cap 3: effective parallelism not learned yet, from 0 sessions",
+                "agent_cap 3, cap 2 used: effective parallelism not learned yet, from 0 sessions",
             ],
         )
         self.assert_no_gap_sentence(out)
@@ -380,9 +383,9 @@ class Compare(unittest.TestCase):
         )
         self.assertEqual(
             render.TASKS_DIFFER,
-            "The two plans differ in their tasks as well as in agent_cap, so the gap between the "
-            "totals does not show what the caps alone change; to see that, compare the same tasks "
-            "at both caps.",
+            "The two plans differ in their tasks as well as in the cap used, so the gap between "
+            "the totals does not show what the caps alone change; to see that, compare the same "
+            "tasks at both caps.",
         )
         self.assertEqual(
             render.LARGER_CAP_LONGER,

@@ -21,7 +21,7 @@ or `pipx install agentpace`. If the CLI is missing, a skill shows the install co
 
 The CLI reads your local agent history: timestamps, model ids, token and tool counts. It never stores prompts, code or commit messages. What it keeps stays under `~/.agentpace`: rows, labels, a random secret, forecasts you ask it to record, and a cache holding the paths of the transcripts and project folders it read.
 
-`agentpace` and `/pace-estimate` write the plan to a new JSON file in your workspace, never over an existing file. If you want to check a forecast later, `estimate --record` adds it to a ledger under `~/.agentpace`, and `score` adds the result.
+`agentpace` and `/pace-estimate` write the plan to a new JSON file in your workspace, never over an existing file. A short chain of tasks can go on the command line with `--tasks` instead, and then no file is written. If you want to check a forecast later, `estimate --record` adds it to a ledger under `~/.agentpace`, and `score` adds the result.
 
 `/pace-log` shows an opt-in hook snippet. It never edits your settings itself.
 

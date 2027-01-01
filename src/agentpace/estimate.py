@@ -34,12 +34,15 @@ import math
 import random
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from agentpace import classify
 from agentpace.schema import Row
+
+if TYPE_CHECKING:
+    from agentpace.model_line import Reading
 
 QUANTILES = (0.5, 0.8, 0.9)
 POOL_MIN = 30  # cells below this effective size are pooled, widened and warned about
@@ -246,6 +249,9 @@ class Model:
     first_week: str
     last_week: str
     model_last_week: dict[str, str]
+    # Completed runs and their median seconds by kind x risk x model, for the warnings that name
+    # what the rows hold. Bookkeeping too: never read to compute a range.
+    cells: dict[tuple[str, str, str], tuple[int, float]]
 
     def locate(self, query: Mapping[str, str | None]) -> Located:
         """Walk down the hierarchy as far as the query and the data allow."""
@@ -468,6 +474,9 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
     for row in usable:
         if row["model"] not in latest or row["week"] > latest[row["model"]]:
             latest[row["model"]] = row["week"]
+    durations: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    for row in usable:
+        durations[(row["task_kind"], row["risk"], row["model"])].append(row["duration_s"])
     return Model(
         method=chosen,
         path=path[:depth],
@@ -482,6 +491,10 @@ def fit(rows: Sequence[Row], method: str = DEFAULT_METHOD, use_size: bool = Fals
         first_week=min(weeks),
         last_week=max(weeks),
         model_last_week=latest,
+        cells={
+            key: (len(values), statistics.median(values))
+            for key, values in sorted(durations.items())
+        },
     )
 
 
@@ -498,6 +511,9 @@ class Task:
     # True when the written model was read as its public family, to say so in a warning.
     # Left out of equality: it changes no lookup, so `compare` still sees the same tasks.
     model_as_family: bool = field(default=False, compare=False)
+    # The model as the plan spells it, for `model_line.read`: a short name such as `gpt-6-2-sol`
+    # loses its line in its family. None when not known. Left out of equality as well.
+    model_written: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -510,6 +526,11 @@ class TaskRange:
     n: int
     n_eff: float
     criticality: float
+    # The model the plan asked for, as read, and the one whose cell was used: another version of
+    # its line when the asked one has no run there (ruling for 0.20, point 1). None for no model;
+    # `model_used` is None too when the lookup stopped at a broader level than the model.
+    model_asked: str | None = None
+    model_used: str | None = None
 
 
 @dataclass(frozen=True)
@@ -561,6 +582,23 @@ class PlanRange:
     model_last_week: dict[str, str | None] = field(default_factory=dict)
     human: HumanPart = HumanPart()
     outcomes: OutcomeSummary = OutcomeSummary()
+    # What the text prints after `Model: `, under the total. Each sentence is also a warning,
+    # first in `warnings`, so the JSON leaves this out: it would say the same thing twice.
+    model_lines: tuple[str, ...] = ()
+    # The cap the simulation used, set only for a plan read at the plan boundary (ruling for 0.20,
+    # point 3): `agent_cap` or, when smaller, the most tasks the plan can run at once. There a plan
+    # of one task also totals its task row. None for a plan simulated as given, as the backtest's.
+    agent_cap_used: int | None = None
+
+    @property
+    def cap_used(self) -> int:
+        """The cap the total was simulated at."""
+        return self.agent_cap if self.agent_cap_used is None else self.agent_cap_used
+
+    @property
+    def one_task(self) -> bool:
+        """A plan of one task read at the plan boundary, whose total is its task row."""
+        return self.agent_cap_used is not None and len(self.tasks) == 1
 
 
 def topological_order(tasks: Sequence[Task]) -> list[Task]:
@@ -588,6 +626,84 @@ def topological_order(tasks: Sequence[Task]) -> list[Task]:
     return order
 
 
+def most_at_once(tasks: Sequence[Task], cap: int | None = None) -> int:
+    """The most tasks of a plan that can run at once: the largest set in which none depends on
+    another, directly or through others. By Dilworth's theorem that is the number of tasks less
+    the largest matching of each task with one that waits on it, directly or not. With `cap`, the
+    smaller of the two, and no matching when a layer of the plan already holds `cap` tasks."""
+    order = topological_order(tasks)
+    layer: dict[str, int] = {}
+    for task in order:
+        layer[task.id] = max((layer[dependency] + 1 for dependency in task.depends_on), default=0)
+    # Tasks of one layer never wait on each other, so the widest layer can run at once.
+    widest = max(Counter(layer.values()).values(), default=0)
+    enough = len(order) if cap is None else min(cap, len(order))
+    if widest >= enough:
+        return enough
+    index = {task.id: position for position, task in enumerate(order)}
+    # waiting[i]: a bit for each task that waits on task i, directly or through others.
+    waiting = [0] * len(order)
+    for task in reversed(order):
+        below = waiting[index[task.id]] | 1 << index[task.id]
+        for dependency in set(task.depends_on):
+            waiting[index[dependency]] |= below
+    return min(enough, len(order) - _matching(waiting))
+
+
+def _bits(mask: int) -> Iterator[int]:
+    """The positions of the bits set in `mask`, lowest first."""
+    while mask:
+        bit = mask & -mask
+        mask ^= bit
+        yield bit.bit_length() - 1
+
+
+def _matching(edges: Sequence[int]) -> int:
+    """The size of a largest matching from each left node to the right nodes set in its bits, by
+    Hopcroft and Karp: each round finds the shortest augmenting paths and takes as many of them
+    as share no node, so few rounds are needed."""
+    owner: dict[int, int] = {}  # right node -> the left node it is matched with
+    held: dict[int, int] = {}  # left node -> its right node
+    free = (1 << len(edges)) - 1  # the right nodes matched with none
+    while True:
+        starts = [left for left in range(len(edges)) if left not in held]
+        layers: list[int] = []  # the right nodes first reached at each step of a path
+        frontier, unseen = starts, (1 << len(edges)) - 1
+        while frontier:
+            fresh = 0
+            for left in frontier:
+                fresh |= edges[left]
+            fresh &= unseen
+            unseen ^= fresh
+            layers.append(fresh)
+            if fresh & free:
+                break
+            frontier = [owner[right] for right in _bits(fresh)]
+        else:  # no path ends at a free right node: the matching is a largest one
+            return len(held)
+        layers[-1] &= free
+        for start in starts:
+            lefts: list[int] = [start]
+            rights: list[int] = []
+            while lefts:
+                depth = len(lefts) - 1
+                options = edges[lefts[-1]] & layers[depth]
+                if not options:  # a dead end: step back
+                    lefts.pop()
+                    if rights:
+                        rights.pop()
+                    continue
+                bit = options & -options
+                layers[depth] ^= bit  # a round tries each right node once
+                rights.append(bit.bit_length() - 1)
+                if depth == len(layers) - 1:  # free: flip the path back to `start`
+                    free ^= bit
+                    for left, right in zip(lefts, rights, strict=True):
+                        owner[right], held[left] = left, right
+                    break
+                lefts.append(owner[rights[-1]])
+
+
 def _clamped_exp(value: float) -> float:
     return math.exp(min(value, 30.0))
 
@@ -601,9 +717,10 @@ def _and(items: Sequence[str]) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
-def _unseen_note(model: Model, task: Task, cell: Located) -> str:
+def _unseen_note(model: Model, task: Task, cell: Located, models: Sequence[str | None] = ()) -> str:
     """Say which level had no recorded run, what the task supplied below it, and what the range
-    leaned on instead. Reads the fitted nodes only: no draw, no counterfactual cell."""
+    leaned on instead. `models` are those of every task the note stands for, `task` first. Reads
+    the fitted nodes only: no draw, no counterfactual cell."""
     assert cell.missing is not None
     query = {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
     depth = model.path.index(cell.missing) + 1
@@ -632,10 +749,128 @@ def _unseen_note(model: Model, task: Task, cell: Located) -> str:
     return (
         f"cell {cell.label}: n=0. No recorded run has {has}{dropped}. {source}; interval widened "
         f"by the spread between {levels}. Recorded {levels}{under}: {listed}."
+        f"{_feature_way_out(model, task, cell, models or (task.model,))}"
     )
 
 
-def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located]) -> list[str]:
+def _feature_way_out(model: Model, task: Task, cell: Located, models: Sequence[str | None]) -> str:
+    """Ingest cannot tell refactor or migration work from feature work, so the rows may hold no
+    run of either kind: say where such runs went, and how to reach them, with the count for each
+    of `models`, the models of the tasks that share the note, in plan order."""
+    if cell.missing != "task_kind" or task.kind not in ("refactor", "migration"):
+        return ""
+    counts = []
+    for name in dict.fromkeys(name for name in models if name is not None):
+        runs = model.cells.get(("feature", "normal", name), (0, 0.0))[0]
+        if runs:
+            counts.append(f"for {name} that is {runs} run{'' if runs == 1 else 's'}")
+    count = f"; {_and(counts)}" if counts else ""
+    return (
+        f" The rows record implementation work of any kind as feature{count}. "
+        "Give the task kind feature to use them."
+    )
+
+
+def model_cell(model: Model, task: Task) -> tuple[str, ...] | None:
+    """The key of the finest cell of the task's lookup, its model's. None when the lookup cannot
+    get that far: the method's cells have no model level, or the task leaves a level out, as one
+    with no size does under `--use-size`."""
+    query = {"task_kind": task.kind, "risk": task.risk, "model": task.model, "size": task.size}
+    key = tuple(value for name in model.path if (value := query[name]) is not None)
+    return key if "model" in model.path and len(key) == len(model.path) else None
+
+
+def _model_used(model: Model, task: Task) -> str | None:
+    """The model whose cell the task's lookup ended at, with runs or without; None when the
+    lookup stopped above the model level."""
+    key = model_cell(model, task)
+    return task.model if key is not None and key[:-1] in model.nodes else None
+
+
+def cell_name(task: Task) -> str:
+    """The kind x risk cell a task was looked up in, as the `Model:` line names it: the kind alone
+    when the risk is its kind's own, else both, so a task at another risk is not read as its kind's
+    default cell."""
+    if task.risk == classify.kind_default_risk(task.kind):
+        return task.kind
+    return f"{task.kind} x {task.risk}"
+
+
+def two_models(model: Model, tasks: Sequence[Task]) -> str:
+    """The medians of the two models with the most completed runs in the first task's kind x risk
+    cell that holds two with `POOL_MIN` or more, the shorter first; empty when no task has one.
+    Lines M1 and M3 of the ruling for 0.20 end with it. Reads `Model.cells` only."""
+    from agentpace import render
+
+    for task in tasks:
+        recorded = [
+            (n, median, name)
+            for (kind, risk, name), (n, median) in model.cells.items()
+            if (kind, risk) == (task.kind, task.risk) and n >= POOL_MIN
+        ]
+        if len(recorded) < 2:
+            continue
+        largest = sorted(recorded, key=lambda cell: (-cell[0], cell[2]))[:2]
+        first, second = sorted(largest, key=lambda cell: (cell[1], cell[2]))
+        return (
+            f" The median {cell_name(task)} run took {render.duration(first[1])} with "
+            f"{first[2]} (n={first[0]}) and {render.duration(second[1])} with {second[2]} "
+            f"(n={second[0]})."
+        )
+    return ""
+
+
+def _mixed_models(model: Model, tasks: Sequence[Task], ending: str) -> str | None:
+    """Line M1 of the ruling for 0.20: a task with no model is looked up across every model, so
+    say so, with the medians of the two largest models in the first cell where two are well
+    recorded. The range itself is not changed: that waits for a registration."""
+    unnamed = [task for task in tasks if task.model is None]
+    if not unnamed:
+        return None
+    return f"none named, so this mixes models.{two_models(model, unnamed)} {ending}"
+
+
+ADD_MODEL = 'Add "model" to the plan.'
+ADD_MODEL_FLAG = "Add --model."  # line M1's ending for a plan from `--tasks`
+PLAN_KEYS = frozenset({"agent_cap", "model", "tasks"})
+TASK_KEYS = frozenset({"id", "kind", "risk", "size", "model", "depends_on"})
+# People's own notes in a plan, never a misspelt key: they are not counted as unread.
+NOTE_KEYS = frozenset({"$schema", "name", "title", "description", "notes"})
+
+
+def unread_keys(document: Mapping[str, Any]) -> int:
+    """How many keys of a valid plan, and of its tasks, agentpace does not read. Call it after
+    `tasks_from_json`, which checks the shape. Only the count is kept: a key is plan text."""
+
+    def unread(item: Mapping[str, Any], known: frozenset[str]) -> int:
+        return sum(
+            1
+            for key in item
+            if key not in known and key not in NOTE_KEYS and not str(key).startswith("_")
+        )
+
+    return unread(document, PLAN_KEYS) + sum(unread(task, TASK_KEYS) for task in document["tasks"])
+
+
+def unread_note(keys: int) -> str:
+    """The warning for keys a plan holds that were not read, by count only."""
+    said = "1 key in this plan was not read"
+    if keys != 1:
+        said = f"{keys} keys in this plan were not read"
+    return (
+        f"{said}. A plan has agent_cap, model and tasks; a task has id, kind, risk, size, model "
+        "and depends_on."
+    )
+
+
+def _warnings(
+    model: Model,
+    tasks: Sequence[Task],
+    located: Mapping[str, Located],
+    named: Sequence[Task] | None = None,
+) -> list[str]:
+    """The notes on each cell the tasks were looked up in, then on what the plan wrote. `named`
+    are the tasks with the models the plan asked for, when `tasks` were looked up under others."""
     notes: list[str] = []
     seen: set[str] = set()
     for task in tasks:
@@ -646,7 +881,8 @@ def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located
                 f"cell {cell.label}: n={cell.n}, effective n={cell.n_eff:.1f}, below {POOL_MIN}."
             )
             if cell.missing is not None:
-                notes.append(_unseen_note(model, task, cell))
+                sharing = [other.model for other in tasks if located[other.id].label == cell.label]
+                notes.append(_unseen_note(model, task, cell, sharing))
             elif cell.label == "all":
                 notes.append(f"{below} Interval widened.")
             else:
@@ -672,7 +908,7 @@ def _warnings(model: Model, tasks: Sequence[Task], located: Mapping[str, Located
             "everything else normal), not how hard or how reversible the work is, so each took "
             "the risk recorded for its kind. Pass --use-risk to look the values up as written."
         )
-    families = [f"{task.id} ({task.model})" for task in tasks if task.model_as_family]
+    families = [f"{task.id} ({task.model})" for task in named or tasks if task.model_as_family]
     if families:
         notes.append(
             f"model read as its public family for {', '.join(families)}: rows store the family, "
@@ -688,9 +924,31 @@ def estimate(
     draws: int = DEFAULT_DRAWS,
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
+    unread: int = 0,
+    reading: Reading | None = None,
+    *,
+    boundary: bool = False,
+    add_model: str = ADD_MODEL,
 ) -> PlanRange:
-    """Simulate a plan. Every result is a range, so no single number can be misread as a promise."""
-    plan, _ = simulate(model, tasks, agent_cap, draws, seed, human)
+    """Simulate a plan. Every result is a range, so no single number can be misread as a promise.
+    `unread` is how many keys the plan held that were not read (`unread_keys`). `reading`, from
+    `model_line.read` at the plan boundary, gives the models the tasks are looked up under.
+
+    `boundary` is for a plan a user gave (ruling for 0.20, point 3): the cap used is the smaller
+    of `agent_cap` and `most_at_once`, and a plan of one task totals its task row. The backtest
+    leaves it off, so it goes on scoring the method as it was. `add_model` ends line M1."""
+    plan, _ = simulate(
+        model,
+        tasks,
+        agent_cap,
+        draws,
+        seed,
+        human,
+        unread,
+        reading,
+        boundary=boundary,
+        add_model=add_model,
+    )
     return plan
 
 
@@ -701,15 +959,31 @@ def simulate(
     draws: int = DEFAULT_DRAWS,
     seed: int = DEFAULT_SEED,
     human: HumanPart | None = None,
+    unread: int = 0,
+    reading: Reading | None = None,
+    *,
+    boundary: bool = False,
+    add_model: str = ADD_MODEL,
 ) -> tuple[PlanRange, list[float]]:
-    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted."""
+    """The plan `estimate` returns, with the simulated plan totals it was read from, sorted.
+    The random draws are the same with or without `boundary`: only the cap they are read at and
+    the total of a plan of one task change."""
+    if reading is not None:
+        # The spelling is left out of a task's equality, and the reading depends on it.
+        made_from = [(task, task.model_written) for task in reading.source]
+        if made_from != [(task, task.model_written) for task in tasks]:
+            raise ValueError("the reading is of another plan")
+        tasks = reading.tasks
+    used = {task.id: task for task in (tasks if reading is None else reading.used)}
     if agent_cap < 1:
         raise ValueError("agent_cap must be at least 1")
     if not tasks:
         raise ValueError("a plan needs at least one task")
     if draws < 100:
         raise ValueError("draws must be at least 100")
-    order = topological_order(tasks)
+    order = [used[task.id] for task in topological_order(tasks)]
+    cap = most_at_once(tasks, agent_cap) if boundary else agent_cap
+    one_task = boundary and len(tasks) == 1
     rng = random.Random(seed)
     located = {
         task.id: model.locate(
@@ -717,7 +991,12 @@ def simulate(
         )
         for task in order
     }
-    notes = _warnings(model, order, located)
+    mixed = _mixed_models(model, tasks, add_model)
+    model_lines = (*([] if mixed is None else [mixed]), *(reading.lines if reading else ()))
+    # The `Model:` sentences come first: installed skills relay warnings, not the new line.
+    notes = [*model_lines, *([unread_note(unread)] if unread else [])]
+    asked = {task.id: task for task in tasks}
+    notes += _warnings(model, order, located, [asked[task.id] for task in order])
 
     # Shared draws first, so tasks in one cell and one session really do move together.
     effects = model.session_effects
@@ -727,12 +1006,12 @@ def simulate(
         if cell.label not in cell_shift:
             spread = math.sqrt(cell.v)
             cell_shift[cell.label] = [rng.gauss(0.0, spread) for _ in range(draws)]
-    bucket = model.throughput(agent_cap)
+    bucket = model.throughput(cap)
     if bucket is None:
         notes.append("no multi-run sessions to learn parallelism from: assuming one at a time.")
         rates = [1.0] * draws
     else:
-        rates = [min(rate, float(agent_cap)) for rate in rng.choices(bucket.values, k=draws)]
+        rates = [min(rate, float(cap)) for rate in rng.choices(bucket.values, k=draws)]
 
     sampled: dict[str, list[float]] = {}
     for task in order:
@@ -771,6 +1050,9 @@ def simulate(
             critical[cursor] += 1
             cursor = previous[cursor]
         paths[tuple(reversed(chain))] += 1
+        if one_task:  # one agent run: the span of a session is not its measure
+            totals.append(longest)
+            continue
         throughput = work / rates[i]
         if throughput > longest:
             bound += 1
@@ -792,6 +1074,8 @@ def simulate(
                 n=cell.n,
                 n_eff=cell.n_eff,
                 criticality=critical[task.id] / draws,
+                model_asked=task.model,
+                model_used=_model_used(model, used[task.id]),
             )
         )
     path, path_count = max(paths.items(), key=lambda item: (item[1], item[0]))
@@ -804,7 +1088,7 @@ def simulate(
         critical_path=path,
         critical_path_share=path_count / draws,
         agent_cap=agent_cap,
-        effective_parallelism=None if bucket is None else min(bucket.median, float(agent_cap)),
+        effective_parallelism=None if bucket is None else min(bucket.median, float(cap)),
         parallelism_sessions=0 if bucket is None else len(bucket.values),
         throughput_bound_share=bound / draws,
         method=model.method.name,
@@ -816,6 +1100,8 @@ def simulate(
         warnings=tuple(notes),
         human=human or HumanPart(),
         outcomes=model.outcomes,
+        model_lines=model_lines,
+        agent_cap_used=cap if boundary else None,
         rows_first_week=model.first_week,
         rows_last_week=model.last_week,
         model_last_week={
@@ -904,6 +1190,7 @@ def tasks_from_json(document: Any, use_risk: bool = False) -> tuple[list[Task], 
                 depends_on=tuple(str(dependency) for dependency in dependencies),
                 risk_given=given,
                 model_as_family=as_family,
+                model_written=written,
             )
         )
     return tasks, cap

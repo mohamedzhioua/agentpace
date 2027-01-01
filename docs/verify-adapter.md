@@ -63,7 +63,7 @@ When every line of the table matches, the same pull request lifts the experiment
 
 - remove the harness name from `EXPERIMENTAL` in `src/agentpace/adapters/__init__.py`;
 - update the tests that pin the label: the `validate` test that rejects experimental rows (`tests/test_share_validate.py`, and the adapter's own test file where it filters that rule out) and the `ExperimentalNote` tests in `tests/test_cli.py`;
-- update the README: the harness's row in "Does it fit your setup?" and the experimental sentence in Limitations;
+- update the README: the harness's row in the table under "Install";
 - update DESIGN sections 3 and 11 to say "verified on real sessions on <date>, <harness version>";
 - add a `CHANGELOG.md` entry.
 

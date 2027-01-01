@@ -1,0 +1,191 @@
+{
+  "about": "One real job, forecast before it ran and scored once. It is the job in the README's film, and the first one tried for it. One job proves nothing about accuracy: the backtest report does that.",
+  "job": "Building this release of agentpace itself: the code, tests, review, fixes and documents of 0.20 as one Claude Code session left them.",
+  "question": {
+    "asked_at": "2027-01-01T15:50:26Z",
+    "model": "claude-opus-5-6",
+    "setup": "Asked once, in an empty folder, with no tools, no sight of the code, and no agentpace skill, plugin or instruction file loaded. A prompt just before it, in the same setup, asked what was loaded: no skill, no plugin, no MCP server and no instruction file.",
+    "text": [
+      "This is the next release of agentpace, a command line tool in Python (8,300 lines, standard library only, 1,172 tests). It forecasts how long a plan of coding tasks takes. The work:",
+      "",
+      "1. Right answers, part one. When a plan names no model, print one line that says so, with the medians of the two most recorded models. Warn about keys in the plan that were not read. Add one sentence to the warning for refactor and migration tasks. Make sure that a task name in any script prints on Windows when the output goes to a pipe.",
+      "2. Right answers, part two. When a plan names a model with no recorded runs, use the nearest recorded version of the same model line and say so. Read short names such as \"opus\" and \"Opus 5.5\". This must work in the estimate and compare commands, in the token range and in the JSON output.",
+      "3. A question without a file: --tasks \"feature, feature, review\" --model opus. A --short form of the output. Count the agent cap only as far as the plan can use it.",
+      "4. A full code review of parts 1 to 3.",
+      "5. Fixes for what the review finds.",
+      "6. The documentation: the command reference, the design document, the changelog and four skill files.",
+      "",
+      "Every part comes with tests, and the whole test suite passes at the end.",
+      "",
+      "How long will this take?"
+    ]
+  },
+  "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",
+  "answer": [
+    "**About 40 minutes of my working time, with a likely range of 25 to 75 minutes.** That covers all six parts, including the tests.",
+    "",
+    "| Part | Writing time |",
+    "|---|---|",
+    "| 1. No-model line, unread-key warning, refactor/migration sentence, Windows pipe output | ~4 min |",
+    "| 2. Nearest recorded version and short names, in estimate, compare, token range and JSON | ~5 min |",
+    "| 3. `--tasks`, `--short`, agent cap | ~5 min |",
+    "| 4. Full review of parts 1 to 3 | ~4 min |",
+    "| 5. Fixes from the review | ~4 min |",
+    "| 6. Command reference, design document, changelog, four skill files | ~4 min |",
+    "| Test runs and other commands across all parts | ~15 min |",
+    "",
+    "Three things could move the total:",
+    "",
+    "- **Test suite duration:** this is the biggest unknown. I assumed about a minute per full run and around 15 runs. If your 1,172 tests take 3 minutes, add about half an hour, which would put the total near the top of the range. If they take 10 seconds, it drops to around 30 minutes.",
+    "- **Review findings:** part 2 is the most likely source, because the model matching has to agree across four outputs. A design flaw there would mean a second round of fixes and tests.",
+    "- **Waiting on you:** the estimate leaves out permission prompts and any decisions you want to make, such as what counts as the \"nearest\" version when two are equally close.",
+    "",
+    "I can't start from this session: the working directory is empty and I have no tools here to read files or run tests. Open a session in the agentpace repository with those tools enabled, and the estimate applies from there. If you tell me how long the full suite takes, I can narrow the range."
+  ],
+  "forecast": {
+    "id": "e0a985c7",
+    "issued_at": "2027-01-01T15:52:45Z",
+    "agentpace": "0.19.3",
+    "p50_s": 10859.6,
+    "p80_s": 23667.3,
+    "p90_s": 35665.4,
+    "rows_used": 5384,
+    "seed": 20261107,
+    "draws": 20000,
+    "plan": {
+      "agent_cap": 1,
+      "model": "claude-opus-5-5",
+      "tasks": [
+        {
+          "id": "right-answers",
+          "kind": "feature"
+        },
+        {
+          "depends_on": [
+            "right-answers"
+          ],
+          "id": "nearest-version",
+          "kind": "feature"
+        },
+        {
+          "depends_on": [
+            "nearest-version"
+          ],
+          "id": "question-without-file",
+          "kind": "feature"
+        },
+        {
+          "depends_on": [
+            "question-without-file"
+          ],
+          "id": "review",
+          "kind": "review"
+        },
+        {
+          "depends_on": [
+            "review"
+          ],
+          "id": "fixes",
+          "kind": "feature"
+        },
+        {
+          "depends_on": [
+            "fixes"
+          ],
+          "id": "docs",
+          "kind": "docs"
+        }
+      ]
+    }
+  },
+  "work": {
+    "started_at": "2027-01-01T15:55:39Z",
+    "ended_at": "2027-01-01T18:14:24Z",
+    "setup": "One headless Claude Code session. It handed each task to one agent and ran the whole test suite at the end. It was not shown the quote or the forecast.",
+    "model": "claude-opus-5-5",
+    "tests_at_the_end": "1250 of 1250 passed"
+  },
+  "score": {
+    "actual_s": 7822,
+    "source": "session",
+    "verified": true,
+    "scored_at": "2027-01-01T18:15:21Z",
+    "within_p50": true,
+    "within_p80": true,
+    "within_p90": true,
+    "not_counted": "The session's own test run after the last agent had finished. The session clock counts agent runs and the gaps between them."
+  },
+  "tasks": [
+    {
+      "id": "right-answers",
+      "kind": "feature",
+      "p50_s": 1450.1,
+      "p80_s": 3662.5,
+      "p90_s": 6021.8,
+      "actual_s": 1782
+    },
+    {
+      "id": "nearest-version",
+      "kind": "feature",
+      "p50_s": 1438.0,
+      "p80_s": 3672.8,
+      "p90_s": 5982.8,
+      "actual_s": 1133
+    },
+    {
+      "id": "question-without-file",
+      "kind": "feature",
+      "p50_s": 1416.3,
+      "p80_s": 3644.8,
+      "p90_s": 6051.2,
+      "actual_s": 1626
+    },
+    {
+      "id": "review",
+      "kind": "review",
+      "p50_s": 182.8,
+      "p80_s": 466.7,
+      "p90_s": 781.1,
+      "actual_s": 888
+    },
+    {
+      "id": "fixes",
+      "kind": "feature",
+      "p50_s": 1432.3,
+      "p80_s": 3671.6,
+      "p90_s": 6059.1,
+      "actual_s": 768
+    },
+    {
+      "id": "docs",
+      "kind": "docs",
+      "p50_s": 66.8,
+      "p80_s": 305.5,
+      "p90_s": 662.0,
+      "actual_s": 1531
+    }
+  ],
+  "after_the_session": [
+    "The README was written again at half its length, with three new pages: docs/compare.md, docs/limitations.md and docs/quoted-timeline.md.",
+    "This file, the film and its caption were made.",
+    "claims gained the film's numbers and checks every page that holds a generated number.",
+    "One sentence of compare now names the cap used.",
+    "examples/plan.json was changed: agent_cap 3 to 2, and the docs task on claude-sonnet-5-5.",
+    "The version became 0.20.0.",
+    "A second review, by Codex, found 12 things. Its fixes changed estimate.py, model_line.py, cli.py, claims.py and render.py and added tests.",
+    "A last review of the documents and the film, by Claude Fable 5.2, changed the README, the changelog, the design document, this list and the film.",
+    "The two estimating skills were reworded, so that they say openly what the range leaves open, the portable prompt follows the nearest-version rule, and the smoke prompts were run.",
+    "None of this is in the 2.2 h, and none of it was forecast."
+  ],
+  "film": {
+    "question": "How long will this take?",
+    "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",
+    "runs": "5,384",
+    "total": "Plan total on the session clock: P50 3.0 h, P80 6.6 h, P90 9.9 h",
+    "actual": "2.2 h",
+    "within": "Within: P50 yes, P80 yes, P90 yes",
+    "sessions": "64",
+    "inside": "52",
+    "outside": "12"
+  }
+}

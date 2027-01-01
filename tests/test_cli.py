@@ -73,7 +73,7 @@ class EstimateCommand(unittest.TestCase):
     def test_example_and_a_plan_together_is_an_error(self):
         code, _, err = self.run_cli("estimate", str(self.plan), "--example")
         self.assertEqual(code, 2)
-        self.assertIn("not both", err)
+        self.assertEqual(err, "agentpace: give one of a plan file, --example or --tasks.\n")
 
     def test_no_plan_says_what_to_give(self):
         code, _, err = self.run_cli("estimate")
@@ -408,7 +408,8 @@ class ClockWording(unittest.TestCase):
             contextlib.redirect_stdout(out),
         ):
             self.assertEqual(cli.main(["estimate", "--example", "--draws", "200"]), 0)
-        lines = out.getvalue().splitlines()
+        # A `Model:` line, when the example has one, sits between the total and the clock note.
+        lines = [line for line in out.getvalue().splitlines() if not line.startswith("Model: ")]
         self.assertTrue(lines[0].startswith("Plan total on the session clock: P50 "))
         self.assertEqual(lines[1], render.CLOCK_NOTE)
         self.assertTrue(lines[2].startswith("Human part"))
@@ -529,7 +530,9 @@ class ExperimentalNote(unittest.TestCase):
             "Pass --data to choose the rows.\n",
         )
         self.assertNotIn("experimental", out)
-        self.assertEqual(set(json.loads(out)), {*PlanRange.__dataclass_fields__, "idle_cap"})
+        # `model_lines` is text only: in the JSON its sentences are the first warnings.
+        fields = set(PlanRange.__dataclass_fields__) - {"model_lines"}
+        self.assertEqual(set(json.loads(out)), {*fields, "idle_cap"})
 
     def test_no_note_without_experimental_rows_or_with_chosen_data(self):
         schema.write_rows(paths.local_runs(), [row(harness="claude-code", week="2026-W45")])

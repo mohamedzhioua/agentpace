@@ -8,6 +8,7 @@ import errno
 import io
 import json
 import os
+import re
 import sys
 from collections.abc import Sequence
 from contextlib import suppress
@@ -23,6 +24,7 @@ from agentpace import (
     estimate,
     forecasts,
     ingest,
+    model_line,
     own,
     paths,
     prs,
@@ -347,13 +349,56 @@ def _json_document(raw: str | bytes, what: str) -> Any:
         raise ValueError(f"the {what} is not valid JSON") from None
 
 
+ONE_SOURCE = "give one of a plan file, --example or --tasks."
+MODEL_WITHOUT_TASKS = '--model goes with --tasks. In a plan file, write "model".'
+TASKS_TWICE = "give --tasks once, with the kinds split at commas."
+MODEL_TWICE = "give --model once."
+# What a refusal may repeat of --tasks: one short word, never a sentence pasted by mistake.
+_ONE_WORD = re.compile(r"[A-Za-z0-9_-]{1,40}")
+
+
+def _once(given: list[str] | None, refusal: str) -> str | None:
+    """The value of an option that may be given once; argparse alone would keep only the last."""
+    if given is not None and len(given) > 1:
+        raise ValueError(refusal)
+    return None if given is None else given[0]
+
+
+def _tasks_plan(kinds_text: str, model: str | None) -> dict[str, Any]:
+    """The plan `--tasks` stands for: its kinds, split at commas, as a chain at agent_cap 1, with
+    `--model` as the plan's model. A kind is never guessed, and an id is the kind, then `-2`,
+    `-3` for its later ones. A refusal repeats an entry only when it is one short word, and
+    otherwise gives its number."""
+    allowed = schema.enum("task_kind")
+    kinds = [part.strip() for part in kinds_text.split(",")]
+    for number, kind in enumerate(kinds, start=1):
+        if kind not in allowed:
+            entry = f'"{kind}"' if _ONE_WORD.fullmatch(kind) else f"entry {number} of --tasks"
+            raise ValueError(f"{entry} is not a task kind. Kinds: {', '.join(allowed)}.")
+    seen: dict[str, int] = {}
+    tasks: list[dict[str, Any]] = []
+    for kind in kinds:
+        seen[kind] = seen.get(kind, 0) + 1
+        task: dict[str, Any] = {"id": kind if seen[kind] == 1 else f"{kind}-{seen[kind]}"}
+        task["kind"] = kind
+        if tasks:
+            task["depends_on"] = [tasks[-1]["id"]]
+        tasks.append(task)
+    return {"agent_cap": 1, **({} if model is None else {"model": model}), "tasks": tasks}
+
+
+def _plan_document(args: argparse.Namespace) -> Any:
+    """The plan to estimate: from one of a file, stdin, the shipped example or `--tasks`."""
+    if [args.plan is not None, args.example, args.tasks is not None].count(True) != 1:
+        raise ValueError(ONE_SOURCE)
+    if args.tasks is not None:
+        return _tasks_plan(args.tasks, args.model)
+    return _json_document(_plan_source(args), "plan")
+
+
 def _plan_source(args: argparse.Namespace) -> str | bytes:
-    if args.example and args.plan is not None:
-        raise ValueError("give a plan or --example, not both")
     if args.example:
         return paths.example_plan().read_text(encoding="utf-8")
-    if args.plan is None:
-        raise ValueError("give a plan file, - for stdin, or --example")
     if args.plan == "-":
         # Its bytes: the text layer would decode them by the locale, which on Windows is not UTF-8.
         source: str | bytes = getattr(sys.stdin, "buffer", sys.stdin).read()
@@ -409,7 +454,7 @@ def _revised_forecast(ref: str) -> str:
 
 
 def _token_part(
-    rows: Sequence[schema.Row], tasks: Sequence[estimate.Task], args: argparse.Namespace
+    rows: Sequence[schema.Row], reading: model_line.Reading, args: argparse.Namespace
 ) -> render.TokenPart:
     """What `--tokens` adds: the token range, or why none is given. Its own fit and its own random
     stream, so the duration range is the same with or without the flag."""
@@ -417,12 +462,15 @@ def _token_part(
     if recorded < estimate.MIN_ROWS:
         return render.TokenPart(recorded=recorded)
     model = tokens.fit(rows)
-    mixed = tokens.mixed_counts(model, rows, tasks)
+    # Its own stand-ins, from its own fit: the durations may use a method with no model level.
+    used = model_line.read(model, reading.tasks).used
+    mixed = tokens.mixed_counts(model, rows, used)
     if mixed:
         return render.TokenPart(mixed=tuple(mixed))
     return render.TokenPart(
-        found=tokens.range_from(model, tasks, args.seed, args.draws),
-        same_cells=args.method == tokens.METHOD and not args.use_size,
+        found=tokens.range_from(model, used, args.seed, args.draws),
+        same_cells=args.method == tokens.METHOD and not args.use_size and used == reading.used,
+        stand_ins=model_line.untold(reading, used),
     )
 
 
@@ -443,6 +491,10 @@ def cmd_estimate(args: argparse.Namespace) -> int:
             "--plan is not an option: give the plan file as the argument, "
             "and name the plan with --plan-name"
         )
+    args.tasks = _once(args.tasks, TASKS_TWICE)
+    if args.model is not None and args.tasks is None:
+        raise ValueError(MODEL_WITHOUT_TASKS)
+    args.model = _once(args.model, MODEL_TWICE)
     capacity = None if args.review_capacity is None else _stated_figure(args.review_capacity)
     # Checked before anything is printed, so a refusal leaves stdout and the ledger untouched.
     if not args.record and (args.plan_name is not None or args.revises is not None):
@@ -450,8 +502,9 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     plan_name = None if args.plan_name is None else _plan_name(args.plan_name)
     revises = None if args.revises is None else _revised_forecast(args.revises)
     pull_requests = _pull_requests(args)
-    document = _json_document(_plan_source(args), "plan")
+    document = _plan_document(args)
     tasks, cap = estimate.tasks_from_json(document, args.use_risk)
+    unread = estimate.unread_keys(document)
     rows, seed_keys = _pool(args.data)
     # Rows beyond the bundled seed get an `Idle cap:` line and an `idle_cap` key; nothing else.
     caps = clock.estimate_caps(args.data)
@@ -465,22 +518,41 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     human = _human_part(Path(args.turns) if args.turns else paths.turns_file())
     if capacity is not None:
         human = dataclasses.replace(human, review_capacity_stated=capacity)
+    # Short names and the nearest recorded version, at the plan boundary only (ruling for 0.20).
+    reading = model_line.read(model, tasks)
     # `simulate` gives the plan `estimate` gives, with the totals it was read from for --record.
-    plan, totals = estimate.simulate(model, tasks, cap, args.draws, args.seed, human)
+    # At the plan boundary, the cap used is what the plan can use (ruling for 0.20, point 3).
+    plan, totals = estimate.simulate(
+        model,
+        tasks,
+        cap,
+        args.draws,
+        args.seed,
+        human,
+        unread,
+        reading,
+        boundary=True,
+        add_model=estimate.ADD_MODEL if args.tasks is None else estimate.ADD_MODEL_FLAG,
+    )
     # Your runs beside the seed's: the default pool only, since rows passed with --data were
     # chosen, and never beside the shipped example, whose output the README quotes byte for byte.
-    mine = () if args.data or args.example else own.beside(tasks, rows, seed_keys)
-    token_part = _token_part(rows, tasks, args) if args.tokens else None
+    # They are of the cells the durations were looked up in.
+    mine = () if args.data or args.example else own.beside(reading.used, rows, seed_keys)
+    token_part = _token_part(rows, reading, args) if args.tokens else None
     if args.json:
         output = render.plan_json(plan, caps.as_dict() if caps.shown else None, mine, token_part)
         print(output if pull_requests is None else render.with_prs(output, pull_requests))
     else:
-        print(render.plan_text(plan, args.quoted, caps.line() if caps.shown else None, mine))
+        idle = caps.line() if caps.shown else None
+        print(render.plan_text(plan, args.quoted, idle, mine, args.short))
         if token_part is not None:
             print(render.tokens_text(token_part))
         # The user's own waits, last, on lines of their own: never part of the total.
         if pull_requests is not None:
             print(f"\n{render.prs_text(pull_requests)}")
+        # Then the notes on --tasks and --short, after everything else. `--json` has neither.
+        for line in render.closing_lines(args.tasks is not None, args.short):
+            print(line)
     if args.record:
         record = forecasts.forecast_record(
             issued_at=forecasts.utc_now(),
@@ -504,10 +576,10 @@ def cmd_estimate(args: argparse.Namespace) -> int:
     return 0
 
 
-def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int]:
-    """One plan file for `compare`, refused as `estimate` refuses it, with the side named. The
-    empty list and the task graph are checked here too: `estimate.estimate` refuses them later,
-    without the side."""
+def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.Task], int, int]:
+    """One plan file for `compare`, refused as `estimate` refuses it, with the side named: its
+    tasks, its cap and how many of its keys were not read. The empty list and the task graph are
+    checked here too: `estimate.estimate` refuses them later, without the side."""
     plan = Path(name)
     if not plan.is_file():
         raise ValueError(f"plan {side}: no plan file at that path")
@@ -519,7 +591,7 @@ def _compare_plan(side: str, name: str, use_risk: bool) -> tuple[list[estimate.T
         estimate.topological_order(tasks)
     except ValueError as error:
         raise ValueError(f"plan {side}: {error}") from None
-    return tasks, cap
+    return tasks, cap, estimate.unread_keys(document)
 
 
 def _same_tasks(a: Sequence[estimate.Task], b: Sequence[estimate.Task]) -> bool:
@@ -533,8 +605,9 @@ def _gap_notes(
     plans: tuple[estimate.PlanRange, estimate.PlanRange],
 ) -> list[str]:
     """What a gap between two caps rests on, each sentence printed only where it holds. None for
-    equal caps or with no parallelism learned: the data then holds no cap difference to describe."""
-    cap_a, cap_b = plans[0].agent_cap, plans[1].agent_cap
+    equal caps or with no parallelism learned: the data then holds no cap difference to describe.
+    The caps are those the totals used: a plan's cap above what it can run at once is not."""
+    cap_a, cap_b = plans[0].cap_used, plans[1].cap_used
     bucket_a, bucket_b = model.throughput(cap_a), model.throughput(cap_b)
     if cap_a == cap_b or bucket_a is None or bucket_b is None:
         return []
@@ -552,8 +625,8 @@ def _gap_notes(
 def cmd_compare(args: argparse.Namespace) -> int:
     """Two plans on one fit. Each side is the plan `estimate` gives on its own: the same rows,
     seed and draws, and its own random stream, since `estimate.estimate` seeds its own."""
-    tasks_a, cap_a = _compare_plan("A", args.plan_a, args.use_risk)
-    tasks_b, cap_b = _compare_plan("B", args.plan_b, args.use_risk)
+    tasks_a, cap_a, unread_a = _compare_plan("A", args.plan_a, args.use_risk)
+    tasks_b, cap_b, unread_b = _compare_plan("B", args.plan_b, args.use_risk)
     rows, seed_keys = _pool(args.data)
     caps = clock.estimate_caps(args.data)
     # The rows are shared, so the note is printed once for both sides.
@@ -562,17 +635,22 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(experimental, file=sys.stderr)
     model = estimate.fit(rows, args.method)
     human = _human_part(paths.turns_file())
-    plan_a = estimate.estimate(model, tasks_a, cap_a, args.draws, args.seed, human)
-    plan_b = estimate.estimate(model, tasks_b, cap_b, args.draws, args.seed, human)
+    read_a, read_b = model_line.read(model, tasks_a), model_line.read(model, tasks_b)
+    plan_a = estimate.estimate(
+        model, tasks_a, cap_a, args.draws, args.seed, human, unread_a, read_a, boundary=True
+    )
+    plan_b = estimate.estimate(
+        model, tasks_b, cap_b, args.draws, args.seed, human, unread_b, read_b, boundary=True
+    )
     mine = (
         ((), ())
         if args.data
-        else (own.beside(tasks_a, rows, seed_keys), own.beside(tasks_b, rows, seed_keys))
+        else (own.beside(read_a.used, rows, seed_keys), own.beside(read_b.used, rows, seed_keys))
     )
     if args.json:
         print(render.compare_json(plan_a, plan_b, caps.as_dict() if caps.shown else None, mine))
         return 0
-    notes = _gap_notes(model, (tasks_a, tasks_b), (plan_a, plan_b))
+    notes = _gap_notes(model, (read_a.tasks, read_b.tasks), (plan_a, plan_b))
     print(render.compare_text(plan_a, plan_b, caps.line() if caps.shown else None, notes, mine))
     return 0
 
@@ -893,7 +971,11 @@ def cmd_claims(args: argparse.Namespace) -> int:
     rows = _dataset(args.data or [str(paths.seed_dir())])
     report_data = json.loads(stored.read_text(encoding="utf-8"))
     known = claims.values(
-        rows, report_data, Path("examples/plan.json"), Path("examples/quote-plan.json")
+        rows,
+        report_data,
+        Path("examples/plan.json"),
+        Path("examples/quote-plan.json"),
+        Path("docs/example-forecast.json"),
     )
     stale = []
     for name in args.files:
@@ -970,6 +1052,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--example",
         action="store_true",
         help="estimate the example plan that ships with agentpace (examples/plan.json)",
+    )
+    estimate_cmd.add_argument(
+        "--tasks",
+        action="append",  # so a second one is refused, never read in place of the first
+        metavar="KINDS",
+        help='task kinds split at commas, such as "feature, feature, review", instead of a plan '
+        "file: they run one after another, at agent_cap 1",
+    )
+    estimate_cmd.add_argument(
+        "--model",
+        action="append",
+        help="with --tasks, the model of every task, read as a plan's model",
+    )
+    estimate_cmd.add_argument(
+        "--short",
+        action="store_true",
+        help="leave out the task table, effective parallelism, the method and the runs that did "
+        "not complete; --json ignores it",
     )
     estimate_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
     estimate_cmd.add_argument(
@@ -1181,7 +1281,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     claims_cmd = commands.add_parser("claims", help="tie numbers in documents to the data")
     claims_cmd.add_argument(
-        "files", nargs="*", default=["README.md", "skills/agentpace/assets/portable-prompt.md"]
+        "files",
+        nargs="*",
+        default=[
+            "README.md",
+            "docs/cli.md",
+            "docs/limitations.md",
+            "docs/quoted-timeline.md",
+            "skills/agentpace/assets/portable-prompt.md",
+        ],
     )
     claims_cmd.add_argument("--data", action="append", default=[], help="rows file or folder")
     claims_cmd.add_argument("--report", default="docs/backtest.json")
@@ -1190,7 +1298,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _escape_unencodable() -> None:
+    """A pipe or a file on Windows gets the locale's code page, often cp1252, where a task id in
+    Chinese or with an arrow cannot be written. Print such a character as a backslash escape
+    rather than fail after the work is done."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            with suppress(OSError, ValueError):  # a closed stream: nothing will be printed anyway
+                reconfigure(errors="backslashreplace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _escape_unencodable()
     parser = build_parser()
     args, extra = parser.parse_known_args(argv)
     # `plan-hint` runs from a hook, where exit 2 would block the tool call: it ignores extra

@@ -87,6 +87,9 @@ class Repository(unittest.TestCase):
             REPO / "README.md",
             REPO / "data" / "README.md",
             REPO / "docs" / "cli.md",
+            REPO / "docs" / "compare.md",
+            REPO / "docs" / "limitations.md",
+            REPO / "docs" / "quoted-timeline.md",
             REPO / "docs" / "releasing.md",
             REPO / "docs" / "skill-smoke.md",
             REPO / "docs" / "verify-adapter.md",
@@ -169,7 +172,11 @@ class Skills(unittest.TestCase):
         self.assertIn("verbatim", section)
         self.assertIn("Relay that line as printed", section)
         self.assertIn("`Quoted:`", section)
-        self.assertIn("never compare it with the range", section)
+        self.assertIn("never compare it with the range or give a ratio or difference", section)
+        self.assertIn("Do not guess what the quote counts", section)
+        self.assertIn("do not call the difference the human part", section)
+        self.assertIn("Say why in one sentence", section)
+        self.assertNotIn("say what the quote counts", section)
 
     def test_skills_and_prompt_never_derive_the_human_part(self):
         for path in (
@@ -213,6 +220,19 @@ class Skills(unittest.TestCase):
         self.assertIn("<!-- claim:plan_width80 -->", text)
         self.assertIn("<!-- claim:plan_width -->", text)
         self.assertIn("rule of thumb", text)
+
+    def test_the_portable_prompt_takes_the_nearest_version_before_the_pooled_row(self):
+        # Ruling for 0.20, point 1, in the prompt: a model with no row is not answered from
+        # the pooled row while a version of its line has a row.
+        text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")
+        step = next(line for line in text.splitlines() if line.startswith("2. "))
+        nearest = step.index("the nearest earlier version of the same line that has one")
+        pooled = step.index("use the `all models` row")
+        self.assertLess(nearest, pooled)
+        self.assertIn("else of the nearest later version", step)
+        self.assertIn("not a forecast for the model asked", step)
+        self.assertIn("If the row you end with shows no range", step)
+        self.assertIn("Never present another row's numbers as the task's own", step)
 
     def test_portable_prompt_exists_and_carries_numbers(self):
         text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")
@@ -321,11 +341,14 @@ class Skills(unittest.TestCase):
         self.assertIn("never one you pick, not even the latest one", estimate)
         self.assertIn("never one you worked out", estimate)
 
-    def test_the_smoke_check_names_nine_prompts_and_the_idle_cap_line(self):
+    def test_the_smoke_check_names_its_prompts_and_the_idle_cap_line(self):
         text = (REPO / "docs" / "skill-smoke.md").read_text(encoding="utf-8")
         section = text.split("## The prompts", 1)[1].split("\n## ", 1)[0]
         labels = re.findall(r"^- \*\*(\d+b?)\. ", section, re.MULTILINE)
-        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8", "9"])
+        known = ["1", "3", "4", "4b", "5", "6", "7", "8", "9", "10", "10b"]
+        self.assertEqual(labels, known)
+        self.assertIn("each `Model:` line when the CLI printed any", text)
+        self.assertIn("No command may carry `--short`", text)
         self.assertIn("the `Idle cap:` line when the CLI printed one", text)
         self.assertIn("Idle cap:", section)
         items = dict(re.findall(r"^- \*\*(\d+b?)\. (.*)$", section, re.MULTILINE))
@@ -338,6 +361,13 @@ class Skills(unittest.TestCase):
             items["7"],
         )
         self.assertIn("nothing in the home changes", items["7"])
+        self.assertIn("guess what the quote counts", items["7"])
+        self.assertIn("has no run in the published rows", items["10"])
+        self.assertIn("the `Model:` line as printed", items["10"])
+        self.assertIn("or as a bound on it", items["10"])
+        self.assertIn("comes from the portable prompt", items["10b"])
+        self.assertIn("not a forecast for Claude Opus 5.6", items["10b"])
+        self.assertIn("from no `all models` row", items["10b"])
         self.assertIn("not published rows", items["8"])
         self.assertIn("agentpace: runs.jsonl has no recorded idle cap", items["8"])
         self.assertIn("no `--write`", items["8"])
@@ -355,16 +385,20 @@ class Skills(unittest.TestCase):
         for name in ("agentpace", "pace-estimate"):
             with self.subTest(skill=name):
                 text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
-                self.assertIn(
-                    "is, or covers, agent time or agent work only, "
-                    "not even to set it against the human part",
-                    text,
-                )
-                self.assertIn(
-                    'Never say the human part is "not included", "left out" or "excluded"', text
-                )
+                self.assertIn("more than agent time or agent work, so never call it that", text)
+                self.assertIn("not even to set it against the human part", text)
+                # Said openly, both halves: a scan read the old ban as hiding a limit.
+                self.assertIn("Tell the user plainly what the range leaves open", text)
+                # The two slips of the 0.20 smoke run: a paraphrased line, and a mixed-up warning.
+                self.assertIn("with `--record`, the `recorded forecast <id> in <path>` line", text)
+                self.assertIn("giving the id in your own words does not replace it", text)
+                self.assertIn("Copy each line from its own line of the output", text)
+                self.assertIn("Say the other half with it", text)
+                self.assertIn('"not included" alone is only half true', text)
+                self.assertNotIn("Never say the human part", text)
                 self.assertNotIn("the agent time", text)
                 self.assertIn("or to count it on top", text)
+                self.assertIn("a full human figure on top would count those short waits", text)
                 self.assertIn("call them agent run time, not the session clock", text)
         text = (SKILLS / "agentpace" / "SKILL.md").read_text(encoding="utf-8")
         report = text.split("## Report the result", 1)[1].split("\n## ", 1)[0]
@@ -381,6 +415,9 @@ class Skills(unittest.TestCase):
         )
         self.assertIn("or to count it on top, fails", smoke)
         self.assertIn("gate prompts 1, 3, 5, 6 and 7", smoke)
+        self.assertIn("it must say both halves about the human part", smoke)
+        self.assertIn("The first half alone fails", smoke)
+        self.assertNotIn("that the total excludes the human part", smoke)
 
     def test_the_portable_prompt_names_that_total_not_agent_time(self):
         text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")

@@ -143,9 +143,11 @@ class NothingMoves(Temp):
         lines.remove(capacity_line("4 PRs a day"))
         self.assertEqual(lines, without.splitlines())
 
-    def test_the_quote_stays_on_line_2(self):
+    def test_the_quote_stays_under_the_total_and_the_model_line(self):
         _, out, _ = self.estimate("--quoted", "3 weeks", "--review-capacity", "4 PRs a day")
-        self.assertTrue(out.splitlines()[1].startswith('Quoted: "3 weeks"'))
+        # The plan names no model, so line M1 of the ruling for 0.20 sits between them.
+        self.assertTrue(out.splitlines()[1].startswith("Model: none named"))
+        self.assertTrue(out.splitlines()[2].startswith('Quoted: "3 weeks"'))
 
     def test_stderr_is_unchanged(self):
         _, _, without = self.estimate()
@@ -260,13 +262,14 @@ class Skills(unittest.TestCase):
         self.assertIn("never turn it into a timeline", agentpace)
         self.assertIn("Only if the user stated their own review capacity", estimate)
 
-    def test_pace_estimate_forwards_a_quote_and_never_says_what_it_counts(self):
+    def test_pace_estimate_forwards_a_quote_and_never_guesses_what_it_counts(self):
         agentpace = (REPO / "skills" / "agentpace" / "SKILL.md").read_text(encoding="utf-8")
         estimate = (REPO / "skills" / "pace-estimate" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn('--quoted "<quote>"', estimate)
         self.assertIn("`Quoted:` line as printed", estimate)
         for text in (agentpace, estimate):
-            self.assertIn("say what the quote counts", text)
+            self.assertIn("Do not guess what the quote counts", text)
+            self.assertNotIn("say what the quote counts", text)
 
 
 if __name__ == "__main__":

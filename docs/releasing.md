@@ -61,12 +61,12 @@ python -m venv "$scratch/venv"
 "$scratch/venv/bin/python" -m pip install --no-cache-dir agentpace==X.Y.Z   # Scripts/python.exe on Windows
 cd "$scratch"
 "$scratch/venv/bin/agentpace" --version                                     # agentpace X.Y.Z
-PYTHONPATH= AGENTPACE_HOME="$scratch/home" "$scratch/venv/bin/agentpace" estimate --example > example.txt
+PYTHONPATH= AGENTPACE_HOME="$scratch/home" "$scratch/venv/bin/agentpace" estimate --example --short > example.txt
 git -C <repo> show vX.Y.Z:README.md > README.md
-python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output -->\n(.*?)<!-- /claim -->', open(sys.argv[1], encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[2], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the --example output differs from the README')" README.md example.txt
+python -I -c "import re, sys; want = re.search(r'<!-- claim:example_output_short -->\n\x60{3}text\n(.*?)\x60{3}\n<!-- /claim -->', open(sys.argv[1], encoding='utf-8').read(), re.S).group(1).strip(); got = open(sys.argv[2], encoding='utf-8').read().strip(); sys.exit(0 if want == got else 'the --example --short output differs from the README')" README.md example.txt
 ```
 
-The last command exits 0 only when the installed `estimate --example` output equals the README's `example_output` block at that tag, compared the same way as CI's "The built package runs the README example" step (surrounding whitespace stripped). If it fails, change nothing in the README; fix the cause and release a new patch version.
+The last command exits 0 only when the installed `estimate --example --short` output equals the README's `example_output_short` block at that tag, compared the same way as CI's "The built package runs the README example" step (surrounding whitespace stripped). If it fails, change nothing in the README; fix the cause and release a new patch version.
 
 ## 5. After the upload: the switch
 
@@ -138,13 +138,16 @@ Since the switch, `git grep -n "git+https://github.com/mohamedzhioua/agentpace" 
 
 ## The README on PyPI
 
-PyPI renders the README as the project description. The three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
+**The film.** Since 0.20.0 the README's first picture is a short film, `scene.webp`, served from the `media` branch so that a clone and the package stay small. Its sources and the steps to make it again are on that branch. Its numbers come from `docs/example-forecast.json`, and a test fails when one of them no longer matches the data: then make the film again. Older versions' PyPI pages load their pictures from `main`, so keep those files.
+
+PyPI renders the README as the project description. Up to 0.19.3 its three images use absolute `raw.githubusercontent.com` URLs on `main`, so they render on GitHub and on PyPI alike; on PyPI they show the charts as they are on `main` today, not as they were at that version. The README's hero was `docs/assets/hero.webp` up to 0.19.2: keep that file, because those versions' PyPI pages load it from `main`.
 
 The README's other relative links do not resolve on PyPI, because PyPI has no repository to resolve them against. That is accepted: the page links the repository, and these targets are one click away there. As of v0.8.4 they are:
 
 - `LICENSE` and `data/LICENSE`
 - `examples/plan.json` and `examples/quote-plan.json` (added in v0.9.0)
 - `docs/verify-adapter.md`
+- `docs/cli.md` and its anchors `#reading-the-output` and `#score`, `docs/compare.md`, `docs/limitations.md`, `docs/quoted-timeline.md` and `docs/example-forecast.json` (added in v0.20.0)
 - `skills/` and `skills/agentpace/assets/portable-prompt.md`
 - `skills/agentpace/SKILL.md`, `skills/pace-estimate/SKILL.md`, `skills/pace-log/SKILL.md`, `skills/pace-share/SKILL.md`
 - `docs/backtest.md` and its anchors `#by-harness`, `#time-split-week-by-week` and `#pooled-for-the-record`

@@ -7,12 +7,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agentpace import claims, cli, paths, schema
+from agentpace import claims, cli, paths, render, schema
 from agentpace import estimate as est
 from agentpace.adapters import EXPERIMENTAL
 from tests import synthetic
 
 REPO = Path(__file__).resolve().parent.parent
+SKILLS = REPO / "skills"
 
 
 class Apply(unittest.TestCase):
@@ -50,10 +51,13 @@ class Published(unittest.TestCase):
             json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8")),
             REPO / "examples" / "plan.json",
             REPO / "examples" / "quote-plan.json",
+            REPO / "docs" / "example-forecast.json",
         )
 
     def test_documents_match_the_data(self):
-        for name in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
+        checked = cli.build_parser().parse_args(["claims"]).files
+        self.assertIn("README.md", checked)
+        for name in checked:
             text = (REPO / name).read_text(encoding="utf-8")
             self.assertEqual(claims.apply(text, self.known), text, name)
 
@@ -66,9 +70,21 @@ class Published(unittest.TestCase):
         for name in ("task_pinball", "plan_pinball"):
             self.assertRegex(self.known[name], r"^[\d.]+ \(CI [\d.]+ to [\d.]+\)$", name)
 
+    def test_claims_checks_every_document_that_holds_a_marker(self):
+        """A document with markers outside the command's own list would go stale unseen."""
+        checked = set(cli.build_parser().parse_args(["claims"]).files)
+        found = {
+            path.relative_to(REPO).as_posix()
+            for folder, pattern in ((REPO, "*.md"), (REPO / "docs", "*.md"), (SKILLS, "**/*.md"))
+            for path in folder.glob(pattern)
+            if claims._MARKER.search(path.read_text(encoding="utf-8"))
+        }
+        # releasing.md holds the pattern of the release check, not a published number.
+        self.assertEqual(found - checked, {"docs/releasing.md"})
+
     def test_the_readme_shows_the_weekly_spread(self):
         text = (REPO / "README.md").read_text(encoding="utf-8")
-        for name in ("weekly_p80", "weekly_p80_row", "latest_week_p80", "locked_status"):
+        for name in ("weekly_p80", "locked_weekly_p80", "locked_status"):
             self.assertIn(f"<!-- claim:{name} -->", text)
 
     def test_the_readme_cites_its_claims(self):
@@ -84,7 +100,12 @@ class Published(unittest.TestCase):
         # can be exactly 80%) is still found anywhere else outside a marker. The label of the
         # fixed-rounds baseline, a constant, is masked the same way: the median run can be 3 min.
         targets = re.compile(r"\| (?:50|80|90)% \|| \(target 80%\)|\| Fixed 3 minutes per round \|")
-        for document in ("README.md", "skills/agentpace/assets/portable-prompt.md"):
+        for document in (
+            "README.md",
+            "docs/limitations.md",
+            "docs/quoted-timeline.md",
+            "skills/agentpace/assets/portable-prompt.md",
+        ):
             text = (REPO / document).read_text(encoding="utf-8")
             unmarked = targets.sub("", claims._MARKER.sub("", text))
             for name, value in self.known.items():
@@ -193,22 +214,21 @@ class CellTable(unittest.TestCase):
 
 
 class QuoteExample(unittest.TestCase):
-    """The README re-answers a quoted timeline with the tool's real output, never a ratio."""
+    """A page re-answers a quoted timeline with the tool's real output, never a ratio."""
 
     @classmethod
     def setUpClass(cls):
-        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
-        start = cls.readme.index("### Re-answer a quoted timeline")
-        cls.section = cls.readme[start : cls.readme.index("\n## ", start)]
+        cls.section = (REPO / "docs" / "quoted-timeline.md").read_text(encoding="utf-8")
 
     def test_the_block_is_claim_marked_and_quotes_the_example(self):
         self.assertIn("<!-- claim:quote_example_output -->", self.section)
         self.assertIn(f'--quoted "{claims.QUOTE_EXAMPLE}"', self.section.replace("\n", " "))
-        self.assertIn("(examples/quote-plan.json)", self.section)
+        self.assertIn("(../examples/quote-plan.json)", self.section)
         block = claims._MARKER.search(self.section).group(2).splitlines()
-        self.assertTrue(block[1].startswith("Plan total on the session clock: "))
+        self.assertEqual((block[1], block[-1]), ("```text", "```"))  # the markers are outside it
+        self.assertTrue(block[2].startswith("Plan total on the session clock: "))
         self.assertEqual(
-            block[2],
+            block[3],
             f'Quoted: "{claims.QUOTE_EXAMPLE}" (calendar time, as quoted; unverified, not '
             "converted)",
         )
@@ -227,11 +247,29 @@ class QuoteExample(unittest.TestCase):
         self.assertNotIn("quote-plan.json", pyproject)
 
     def test_the_quote_plan_uses_the_quickstart_model(self):
-        """The README's examples share the quickstart's model, so none is picked for effect."""
+        """The README's examples share the plan's model, so none is picked for effect. Where a task
+        of the quickstart names its own, the next test holds the rule."""
         quickstart = json.loads((REPO / "examples" / "plan.json").read_text(encoding="utf-8"))
         plan = json.loads((REPO / "examples" / "quote-plan.json").read_text(encoding="utf-8"))
         self.assertEqual(plan["model"], quickstart["model"])
         self.assertFalse(any("model" in task for task in plan["tasks"]))
+
+    def test_a_quickstart_task_names_its_own_model_only_where_the_plans_has_no_run(self):
+        """The rows decide, not the output: a task may name its own model only where the plan's
+        model has no completed run in that kind and risk, and then it names a model that has one
+        (DESIGN section 11, ruling for the 0.20 round)."""
+        quickstart = json.loads((REPO / "examples" / "plan.json").read_text(encoding="utf-8"))
+        rows = schema.read_dataset([paths.seed_dir()])
+        done = {
+            (row["task_kind"], row["risk"], row["model"])
+            for row in rows
+            if row["outcome"] == "completed"
+        }
+        for task in quickstart["tasks"]:
+            if "model" in task:
+                with self.subTest(task=task["id"]):
+                    self.assertNotIn((task["kind"], task["risk"], quickstart["model"]), done)
+                    self.assertIn((task["kind"], task["risk"], task["model"]), done)
 
     def test_the_seed_has_no_experimental_rows(self):
         rows = schema.read_dataset([paths.seed_dir()])
@@ -260,11 +298,11 @@ class Command(unittest.TestCase):
 
 
 class NotCompletedByHarness(unittest.TestCase):
-    """The README states the not-completed runs by harness only through a generated claim."""
+    """Limitations states the not-completed runs by harness only through a generated claim."""
 
     @classmethod
     def setUpClass(cls):
-        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.page = (REPO / "docs" / "limitations.md").read_text(encoding="utf-8")
         cls.value = claims.values(
             schema.read_dataset([paths.seed_dir()]),
             json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8")),
@@ -273,7 +311,7 @@ class NotCompletedByHarness(unittest.TestCase):
     def test_the_limitations_bullet_carries_the_marker(self):
         bullet = next(
             line
-            for line in self.readme.splitlines()
+            for line in self.page.splitlines()
             if line.startswith("- **Failed runs are under-counted.**")
         )
         self.assertIn("<!-- claim:not_completed_by_harness -->", bullet)
@@ -286,7 +324,7 @@ class NotCompletedByHarness(unittest.TestCase):
         )
 
     def test_its_shares_appear_only_inside_markers(self):
-        unmarked = claims._MARKER.sub("", self.readme)
+        unmarked = claims._MARKER.sub("", self.page)
         shares = re.findall(r"\d+\.\d%", self.value)
         self.assertTrue(shares)
         for share in shares:
@@ -312,7 +350,7 @@ class IncompleteBreakdown(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.page = (REPO / "docs" / "limitations.md").read_text(encoding="utf-8")
         cls.rows = schema.read_dataset([paths.seed_dir()])
         cls.value = claims.values(
             cls.rows, json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
@@ -362,7 +400,7 @@ class IncompleteBreakdown(unittest.TestCase):
         self.assertEqual(_breakdown_cells(claims._incomplete_breakdown([])), {})
 
     def test_the_failed_runs_bullet_carries_the_marker_and_no_cause(self):
-        lines = self.readme.splitlines()
+        lines = self.page.splitlines()
         bullet = "- **Failed runs are under-counted.**"
         at = next(i for i, line in enumerate(lines) if line.startswith(bullet))
         self.assertIn("not a diagnosis", lines[at])
@@ -382,13 +420,13 @@ PROJECT_PLAN_CLAIMS = (
 
 
 class ProjectPlans(unittest.TestCase):
-    """Whole sessions with projects held out reach the README only through five claims."""
+    """Whole sessions with projects held out reach Limitations only through five claims."""
 
     @classmethod
     def setUpClass(cls):
         cls.rows = schema.read_dataset([paths.seed_dir()])
         cls.report = json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
-        cls.readme = (REPO / "README.md").read_text(encoding="utf-8")
+        cls.page = (REPO / "docs" / "limitations.md").read_text(encoding="utf-8")
 
     def known(self, project_plans):
         found = {key: value for key, value in self.report.items() if key != "project_plans"}
@@ -427,23 +465,24 @@ class ProjectPlans(unittest.TestCase):
                 with self.subTest(name=name, absent=project_plans is None):
                     self.assertEqual(known[name], "not available")
 
-    def test_the_readme_carries_the_five_markers_in_one_retrospective_bullet(self):
+    def test_limitations_carries_the_five_markers_in_one_retrospective_bullet(self):
         bullet = next(
             line
-            for line in self.readme.splitlines()
+            for line in self.page.splitlines()
             if "<!-- claim:project_plan_sessions -->" in line
         )
         self.assertTrue(bullet.startswith("- "))
         for name in PROJECT_PLAN_CLAIMS:
-            self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
+            self.assertEqual(self.page.count(f"<!-- claim:{name} -->"), 1, name)
             self.assertIn(f"<!-- claim:{name} -->", bullet)
         self.assertIn("retrospective", bullet)
         self.assertIn("<!-- claim:contributors -->", bullet)
         self.assertNotIn("one contributor", bullet)
         self.assertIn("never chooses the method", bullet)
-        self.assertIn("docs/backtest.md#whole-sessions-projects-held-out-oracle-structure", bullet)
-        self.assertNotIn("forward test of plan totals", self.readme)
-        self.assertNotIn("This is the only direct test of plan totals.", self.readme)
+        self.assertIn("(backtest.md#whole-sessions-projects-held-out-oracle-structure", bullet)
+        for text in (self.page, (REPO / "README.md").read_text(encoding="utf-8")):
+            self.assertNotIn("forward test of plan totals", text)
+            self.assertNotIn("This is the only direct test of plan totals.", text)
 
 
 LOCKED_CLAIMS = (
@@ -558,7 +597,92 @@ class LockedHoldout(unittest.TestCase):
             self.assertEqual(self.readme.count(f"<!-- claim:{name} -->"), 1, name)
             self.assertIn(f"<!-- claim:{name} -->", after)
         named = claims._MARKER.sub(lambda match: "{" + match.group(1) + "}", paragraph)
-        self.assertIn(f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval below", named)
+        self.assertIn(
+            f"Its status: {{locked_status}}. {FORWARD_TEST} Every interval in this section", named
+        )
+
+
+# What the published film shows, read off its frames. No test can look at the film, so change
+# this only after a new one is on the `media` branch (docs/releasing.md, "The film").
+ON_THE_SCREEN = {
+    "question": "How long will this take?",
+    "quote": "About 40 minutes of my working time, with a likely range of 25 to 75 minutes.",
+    "runs": "5,384",
+    "total": "Plan total on the session clock: P50 3.0 h, P80 6.6 h, P90 9.9 h",
+    "actual": "2.2 h",
+    "within": "Within: P50 yes, P80 yes, P90 yes",
+    "sessions": "64",
+    "inside": "52",
+    "outside": "12",
+}
+
+
+class FilmedJob(unittest.TestCase):
+    """The README film shows one real job. Its file holds the forecast, the score and every number
+    on the screen, so a change in any of them fails here until the film is made again."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.path = REPO / "docs" / "example-forecast.json"
+        cls.job = json.loads(cls.path.read_text(encoding="utf-8"))
+        cls.report = json.loads((REPO / "docs" / "backtest.json").read_text(encoding="utf-8"))
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        start = readme.index("<picture>")
+        cls.caption = readme[start : readme.index("</sub>", start)]
+
+    def test_the_forecast_came_before_the_work_and_the_score_after(self):
+        job = self.job
+        order = [
+            job["question"]["asked_at"],
+            job["forecast"]["issued_at"],
+            job["work"]["started_at"],
+            job["work"]["ended_at"],
+            job["score"]["scored_at"],
+        ]
+        self.assertEqual(order, sorted(order))
+        self.assertTrue(job["score"]["verified"])
+        self.assertEqual(job["score"]["source"], "session")
+
+    def test_the_score_follows_from_the_file(self):
+        job = self.job
+        for level in ("p50", "p80", "p90"):
+            held = job["score"]["actual_s"] <= job["forecast"][f"{level}_s"]
+            self.assertEqual(job["score"][f"within_{level}"], held, level)
+        self.assertEqual(
+            [task["id"] for task in job["tasks"]],
+            [task["id"] for task in job["forecast"]["plan"]["tasks"]],
+        )
+        self.assertIn(job["quote"], "\n".join(job["answer"]).replace("**", ""))
+
+    def test_the_film_shows_the_numbers_of_the_file_and_the_report(self):
+        forecast, score = self.job["forecast"], self.job["score"]
+        known = claims.values(
+            schema.read_dataset([paths.seed_dir()]), self.report, filmed_path=self.path
+        )
+        p50, p80, p90 = (render.duration(forecast[f"p{level}_s"]) for level in (50, 80, 90))
+        expected = {
+            "question": self.job["question"]["text"][-1],
+            "quote": self.job["quote"],
+            "runs": f"{forecast['rows_used']:,}",
+            "total": f"Plan total on the session clock: P50 {p50}, P80 {p80}, P90 {p90}",
+            "actual": render.duration(score["actual_s"]),
+            "within": f"Within: {known['film_within']}",
+            "sessions": known["plan_sessions"],
+            "inside": known["plan_p80_inside"],
+            "outside": known["plan_p80_outside"],
+        }
+        self.assertEqual(self.job["film"], expected)
+        self.assertEqual(self.job["film"], ON_THE_SCREEN)
+
+    def test_the_caption_names_the_limits_and_never_sets_the_quote_against_the_range(self):
+        prose = claims._MARKER.sub("", self.caption)
+        self.assertNotRegex(prose, r"(?i)faster|slower|ratio|\d\s*x\b|times (as|faster)")
+        for phrase in ("AI", "first we tried", "the weeks that chose the method"):
+            self.assertIn(phrase, prose)
+        for name in ("film_quote", "film_actual", "film_within", "film_over_p90"):
+            self.assertIn(f"<!-- claim:{name} -->", self.caption)
+        alt = re.search(r'alt="([^"]*)"', self.caption).group(1)
+        self.assertNotRegex(alt, r"\d")
 
 
 if __name__ == "__main__":

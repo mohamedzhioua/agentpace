@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from agentpace import estimate as est
-from agentpace import render
+from agentpace import model_line, render
 from agentpace.report import ci
 from agentpace.schema import Row
 
@@ -142,12 +142,53 @@ def _incomplete_breakdown(rows: Sequence[Row]) -> str:
 QUOTE_EXAMPLE = "3 months"
 
 
-def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None) -> str:
-    """The quickstart's real output, so the README cannot show a result the tool would not give."""
+def _example_outputs(
+    rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None
+) -> tuple[str, str]:
+    """The quickstart's real output, in full and with `--short`, so the documents cannot show a
+    result the tool would not give. Read at the plan boundary, as `estimate` reads a plan."""
     if plan_path is None or not plan_path.exists():
-        return ""
-    tasks, cap = est.tasks_from_json(json.loads(plan_path.read_text(encoding="utf-8")))
-    return "\n" + render.plan_text(est.estimate(est.fit(rows), tasks, cap), quoted) + "\n"
+        return "", ""
+    document = json.loads(plan_path.read_text(encoding="utf-8"))
+    tasks, cap = est.tasks_from_json(document)
+    model = est.fit(rows)
+    plan = est.estimate(
+        model,
+        tasks,
+        cap,
+        unread=est.unread_keys(document),
+        reading=model_line.read(model, tasks),
+        boundary=True,
+    )
+    short = [render.plan_text(plan, quoted, short=True), *render.closing_lines(False, True)]
+    return "\n" + render.plan_text(plan, quoted) + "\n", "\n" + "\n".join(short) + "\n"
+
+
+def _example_output(rows: Sequence[Row], plan_path: Path | None, quoted: str | None = None) -> str:
+    """The full output alone."""
+    return _example_outputs(rows, plan_path, quoted)[0]
+
+
+def _boxed(output: str) -> str:
+    """An output in its own fence, so that the claim's markers stand outside it: inside, GitHub
+    and PyPI show them to the reader."""
+    return f"\n```text{output}```\n" if output else ""
+
+
+def _filmed_job(path: Path | None) -> dict[str, str]:
+    """The README film's one real job, read from the file that holds its forecast and score."""
+    if path is None or not path.exists():
+        return {}
+    job = json.loads(path.read_text(encoding="utf-8"))
+    score, tasks = job["score"], job["tasks"]
+    held = ", ".join(f"P{n} {'yes' if score[f'within_p{n}'] else 'no'}" for n in (50, 80, 90))
+    over = [task["id"] for task in tasks if task["actual_s"] > task["p90_s"]]
+    return {
+        "film_quote": job["quote"],
+        "film_actual": render.duration(score["actual_s"]),
+        "film_within": held,
+        "film_over_p90": f"{len(over)} of its {len(tasks)} tasks ({', '.join(over) or 'none'})",
+    }
 
 
 def values(
@@ -155,6 +196,7 @@ def values(
     report: dict[str, Any],
     plan_path: Path | None = None,
     quote_plan_path: Path | None = None,
+    filmed_path: Path | None = None,
 ) -> dict[str, str]:
     data = report["dataset"]
     selection = report["selection"]
@@ -249,6 +291,9 @@ def values(
         low, high = found["rival_minus_ours"][name]
         return f"{low:+.0f} to {high:+.0f}"
 
+    example_output, example_output_short = _example_outputs(rows, plan_path)
+    inside = round(report["plans"]["sessions"] * plan["coverage80"] / 100)
+
     return {
         "runs": f"{data['rows']:,}",
         "completed": f"{data['completed']:,}",
@@ -266,6 +311,8 @@ def values(
         "plan_p50": ci(plan["coverage50"], plan_found["coverage50"], unit="%"),
         "plan_p80": ci(plan["coverage80"], plan_found["coverage80"], unit="%"),
         "plan_p90": ci(plan["coverage90"], plan_found["coverage90"], unit="%"),
+        "plan_p80_inside": str(inside),
+        "plan_p80_outside": str(report["plans"]["sessions"] - inside),
         "plan_pinball": ci(plan["pinball"], plan_found["pinball"]),
         "naive_plan_pinball": f"{naive_plan['pinball']:.0f}",
         "plan_mape": f"{plan['mape']:.0f}%",
@@ -309,8 +356,10 @@ def values(
         "p90_bound": _p90_bound(rows),
         "incomplete_breakdown": _incomplete_breakdown(rows),
         "cell_table": _cell_table(rows),
-        "example_output": _example_output(rows, plan_path),
-        "quote_example_output": _example_output(rows, quote_plan_path, QUOTE_EXAMPLE),
+        "example_output": _boxed(example_output),
+        "example_output_short": _boxed(example_output_short),
+        "quote_example_output": _boxed(_example_output(rows, quote_plan_path, QUOTE_EXAMPLE)),
+        **_filmed_job(filmed_path),
     }
 
 

@@ -36,6 +36,8 @@ class CommandReference(unittest.TestCase):
 
     def test_every_json_key_is_documented(self):
         for field in dataclasses.fields(PlanRange):
+            if field.name == "model_lines":  # text only: in the JSON they are the first warnings
+                continue
             with self.subTest(key=field.name):
                 self.assertIn(f"`{field.name}`", self.text)
 

@@ -482,7 +482,8 @@ class MixedStore(Home):
         plan.write_text(json.dumps(PLAN), encoding="utf-8")
         code, out, err = self.run_cli("estimate", str(plan), "--draws", "200")
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual(out.splitlines()[1], LINES["not recorded"])
+        # PLAN names no model, so line M1 of the ruling for 0.20 sits between the total and it.
+        self.assertEqual(out.splitlines()[2], LINES["not recorded"])
 
 
 class Estimate(Home):
@@ -516,7 +517,10 @@ class Estimate(Home):
 
     def expected_plan(self, rows):
         tasks, cap = est.tasks_from_json(PLAN)
-        return est.estimate(est.fit(rows), tasks, cap, 200, est.DEFAULT_SEED, est.HumanPart())
+        # Read at the plan boundary, as `estimate` reads a plan (ruling for 0.20, point 3).
+        return est.estimate(
+            est.fit(rows), tasks, cap, 200, est.DEFAULT_SEED, est.HumanPart(), boundary=True
+        )
 
     def test_the_bundled_seed_alone_prints_what_it_printed_before(self):
         plan = self.expected_plan(schema.read_dataset([paths.seed_dir()]))
@@ -538,15 +542,18 @@ class Estimate(Home):
                 self.assertEqual((code, err), (0, ""))
                 lines = out.splitlines()
                 self.assertTrue(lines[0].startswith("Plan total on the session clock: P50 "))
-                self.assertEqual(lines[1], line)
-                self.assertEqual(lines[2], render.CLOCK_NOTE)
+                # PLAN names no model, so line M1 of the ruling for 0.20 comes next.
+                self.assertTrue(lines[1].startswith("Model: none named"))
+                self.assertEqual(lines[2], line)
+                self.assertEqual(lines[3], render.CLOCK_NOTE)
                 code, out, err = self.estimate(*data, "--quoted", "3 weeks")
                 self.assertEqual((code, err), (0, ""))
                 lines = out.splitlines()
-                self.assertEqual(lines[1], render.quote_text("3 weeks"))
-                self.assertEqual(lines[2], line)
-                self.assertEqual(lines[3], render.CLOCK_NOTE)
-                self.assertTrue(lines[4].startswith("Human part"))
+                self.assertTrue(lines[1].startswith("Model: none named"))
+                self.assertEqual(lines[2], render.quote_text("3 weeks"))
+                self.assertEqual(lines[3], line)
+                self.assertEqual(lines[4], render.CLOCK_NOTE)
+                self.assertTrue(lines[5].startswith("Human part"))
                 self.assertEqual(out.count("Idle cap:"), 1)
 
     def test_each_json_object(self):
@@ -557,13 +564,14 @@ class Estimate(Home):
                 shown = json.loads(out)
                 self.assertEqual(shown["idle_cap"], expected)
                 self.assertEqual(list(shown)[-1], "idle_cap")
-                self.assertEqual(
-                    set(shown) - {"idle_cap", "own_runs"}, set(est.PlanRange.__dataclass_fields__)
-                )
+                # `model_lines` is text only: in the JSON its sentences are the first warnings.
+                fields = set(est.PlanRange.__dataclass_fields__) - {"model_lines"}
+                self.assertEqual(set(shown) - {"idle_cap", "own_runs"}, fields)
 
     def test_a_store_of_published_rows_reads_as_900_s(self):
         schema.write_rows(self.store, published_rows())
-        self.assertEqual(self.estimate()[1].splitlines()[1], LINES["recorded 900"])
+        # PLAN names no model, so line M1 of the ruling for 0.20 is line 1.
+        self.assertEqual(self.estimate()[1].splitlines()[2], LINES["recorded 900"])
 
     def test_data_files_are_listed_in_order_and_empty_ones_skipped(self):
         folder = self.root / "folder"
@@ -586,7 +594,7 @@ class Estimate(Home):
         )
         code, out, _ = self.estimate("--data", str(self.data), "--data", str(folder))
         self.assertEqual(
-            out.splitlines()[1],
+            out.splitlines()[2],
             "Idle cap: 600 s (--data rows), not recorded (--data rows), 900 s (--data rows). "
             "This range pools rows on different clocks.",
         )
