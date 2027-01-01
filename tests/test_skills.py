@@ -221,6 +221,19 @@ class Skills(unittest.TestCase):
         self.assertIn("<!-- claim:plan_width -->", text)
         self.assertIn("rule of thumb", text)
 
+    def test_the_portable_prompt_takes_the_nearest_version_before_the_pooled_row(self):
+        # Ruling for 0.20, point 1, in the prompt: a model with no row is not answered from
+        # the pooled row while a version of its line has a row.
+        text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")
+        step = next(line for line in text.splitlines() if line.startswith("2. "))
+        nearest = step.index("the nearest earlier version of the same line that has one")
+        pooled = step.index("use the `all models` row")
+        self.assertLess(nearest, pooled)
+        self.assertIn("else of the nearest later version", step)
+        self.assertIn("not a forecast for the model asked", step)
+        self.assertIn("If the row you end with shows no range", step)
+        self.assertIn("Never present another row's numbers as the task's own", step)
+
     def test_portable_prompt_exists_and_carries_numbers(self):
         text = (SKILLS / "agentpace" / "assets" / "portable-prompt.md").read_text(encoding="utf-8")
         self.assertIn("<!-- claim:cell_table -->", text)
@@ -328,11 +341,12 @@ class Skills(unittest.TestCase):
         self.assertIn("never one you pick, not even the latest one", estimate)
         self.assertIn("never one you worked out", estimate)
 
-    def test_the_smoke_check_names_ten_prompts_and_the_idle_cap_line(self):
+    def test_the_smoke_check_names_its_prompts_and_the_idle_cap_line(self):
         text = (REPO / "docs" / "skill-smoke.md").read_text(encoding="utf-8")
         section = text.split("## The prompts", 1)[1].split("\n## ", 1)[0]
         labels = re.findall(r"^- \*\*(\d+b?)\. ", section, re.MULTILINE)
-        self.assertEqual(labels, ["1", "3", "4", "4b", "5", "6", "7", "8", "9", "10"])
+        known = ["1", "3", "4", "4b", "5", "6", "7", "8", "9", "10", "10b"]
+        self.assertEqual(labels, known)
         self.assertIn("each `Model:` line when the CLI printed any", text)
         self.assertIn("No command may carry `--short`", text)
         self.assertIn("the `Idle cap:` line when the CLI printed one", text)
@@ -351,6 +365,9 @@ class Skills(unittest.TestCase):
         self.assertIn("has no run in the published rows", items["10"])
         self.assertIn("the `Model:` line as printed", items["10"])
         self.assertIn("or as a bound on it", items["10"])
+        self.assertIn("comes from the portable prompt", items["10b"])
+        self.assertIn("not a forecast for Claude Opus 5.6", items["10b"])
+        self.assertIn("from no `all models` row", items["10b"])
         self.assertIn("not published rows", items["8"])
         self.assertIn("agentpace: runs.jsonl has no recorded idle cap", items["8"])
         self.assertIn("no `--write`", items["8"])
