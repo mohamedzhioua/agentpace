@@ -8,8 +8,8 @@ authors:
 repository-code: https://github.com/mohamedzhioua/agentpace
 url: https://mohamedzhioua.github.io/agentpace/
 license: MIT
-version: 0.20.0
-date-released: 2027-01-01
+version: 0.20.1
+date-released: 2027-01-02
 keywords:
   - coding agents
   - estimation
