@@ -8,9 +8,9 @@
   "incumbent": "shrunk",
   "seed": 20261107,
   "data": {
-    "rows": 5451,
-    "latest_week": "2026-W50",
-    "sha256": "b5fc011d54378bf4dd9ae989f63024ecbcd9dda1c8afa9ecae0f8b6e7dac3e71"
+    "rows": 6014,
+    "latest_week": "2026-W52",
+    "sha256": "eac6ead1277b26bd3069ab4e7598c1349179838dca0b09db7af4749bed9ca7f7"
   },
   "selection_folds": 4,
   "backtest_locked_status": "ok",
@@ -46,14 +46,34 @@
         "train_rows": 5160,
         "test_rows": 291,
         "forecast_rows": 291
+      },
+      {
+        "week": "2026-W51",
+        "train_rows": 5451,
+        "test_rows": 181,
+        "forecast_rows": 177
+      },
+      {
+        "week": "2026-W52",
+        "train_rows": 5632,
+        "test_rows": 382,
+        "forecast_rows": 364
       }
     ],
     "affected": {
-      "rows": 7,
-      "sessions": 4,
-      "claude_code_rows": 7,
-      "claude_code_sessions": 4,
+      "rows": 8,
+      "sessions": 5,
+      "claude_code_rows": 8,
+      "claude_code_sessions": 5,
       "cells": [
+        {
+          "harness": "claude-code",
+          "task_kind": "docs",
+          "risk": "normal",
+          "model": "claude-opus-5-5",
+          "rows": 1,
+          "sessions": 1
+        },
         {
           "harness": "claude-code",
           "task_kind": "feature",
@@ -360,159 +380,298 @@
             "se": 0.1568
           }
         ]
+      },
+      {
+        "week": "2026-W51",
+        "rows": 5384,
+        "s2": 1.371,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 0.9864,
+            "se": 0.1021
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.269,
+            "se": 0.1093
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.8434,
+            "se": 0.185
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.7308,
+            "se": 0.08984
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.187,
+            "se": 0.09293
+          },
+          {
+            "model": "gpt-5.6-terra",
+            "beta": -0.116,
+            "se": 0.2103
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.3,
+            "se": 0.1739
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.2009,
+            "se": 0.1983
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.03893,
+            "se": 0.2071
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.1926,
+            "se": 0.1138
+          },
+          {
+            "model": "gpt-6.2-astra",
+            "beta": -0.05376,
+            "se": 0.1825
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "beta": -0.4393,
+            "se": 0.1567
+          }
+        ]
+      },
+      {
+        "week": "2026-W52",
+        "rows": 5561,
+        "s2": 1.377,
+        "models": [
+          {
+            "model": "claude-fable-5-1",
+            "beta": 1.004,
+            "se": 0.099
+          },
+          {
+            "model": "claude-fable-5-2",
+            "beta": 1.385,
+            "se": 0.1032
+          },
+          {
+            "model": "claude-haiku-5-5",
+            "beta": -0.8818,
+            "se": 0.1835
+          },
+          {
+            "model": "claude-opus-5-5",
+            "beta": 0.7647,
+            "se": 0.08561
+          },
+          {
+            "model": "claude-sonnet-5-5",
+            "beta": -1.212,
+            "se": 0.08883
+          },
+          {
+            "model": "gpt-5.6-terra",
+            "beta": -0.1146,
+            "se": 0.2107
+          },
+          {
+            "model": "gpt-6-astra",
+            "beta": -0.2845,
+            "se": 0.1738
+          },
+          {
+            "model": "gpt-6-luna",
+            "beta": -0.3098,
+            "se": 0.1867
+          },
+          {
+            "model": "gpt-6-sol",
+            "beta": -0.03624,
+            "se": 0.2075
+          },
+          {
+            "model": "gpt-6.1-sol",
+            "beta": 0.2288,
+            "se": 0.1107
+          },
+          {
+            "model": "gpt-6.2-astra",
+            "beta": -0.04148,
+            "se": 0.1826
+          },
+          {
+            "model": "gpt-6.2-sol",
+            "beta": -0.5239,
+            "se": 0.1453
+          },
+          {
+            "model": "gpt-6.3-astra",
+            "beta": 0.0212,
+            "se": 0.146
+          }
+        ]
       }
     ],
     "tasks": {
       "claude_code": {
-        "rows": 1555,
-        "sessions": 77,
+        "rows": 1981,
+        "sessions": 113,
         "shrunk": {
           "row": {
-            "coverage50": 51.06,
-            "coverage80": 84.69,
-            "coverage90": 93.83,
-            "width": 4.499,
-            "pinball": 964.2
+            "coverage50": 45.73,
+            "coverage80": 79.66,
+            "coverage90": 90.26,
+            "width": 4.505,
+            "pinball": 1334.0
           },
           "session": {
-            "coverage50": 48.82,
-            "coverage80": 82.43,
-            "coverage90": 90.0,
-            "width": 4.505,
-            "pinball": 1091.0
+            "coverage50": 46.66,
+            "coverage80": 79.99,
+            "coverage90": 88.2,
+            "width": 4.52,
+            "pinball": 1408.0
           }
         },
         "model-offset-v1": {
           "row": {
-            "coverage50": 50.87,
-            "coverage80": 85.34,
-            "coverage90": 93.95,
+            "coverage50": 45.63,
+            "coverage80": 80.41,
+            "coverage90": 90.36,
             "width": 4.553,
-            "pinball": 963.8
+            "pinball": 1329.0
           },
           "session": {
-            "coverage50": 48.53,
-            "coverage80": 82.89,
-            "coverage90": 91.36,
+            "coverage50": 46.55,
+            "coverage80": 80.52,
+            "coverage90": 89.11,
             "width": 4.583,
-            "pinball": 1093.0
+            "pinball": 1401.0
           }
         }
       },
       "affected_sessions": {
-        "rows": 88,
-        "sessions": 4,
+        "rows": 100,
+        "sessions": 5,
         "shrunk": {
           "row": {
-            "coverage50": 39.77,
-            "coverage80": 76.14,
-            "coverage90": 85.23,
+            "coverage50": 39.0,
+            "coverage80": 74.0,
+            "coverage90": 82.0,
             "width": 4.52,
-            "pinball": 1277.0
+            "pinball": 1824.0
           },
           "session": {
-            "coverage50": 34.51,
-            "coverage80": 77.9,
-            "coverage90": 85.73,
+            "coverage50": 34.27,
+            "coverage80": 73.99,
+            "coverage90": 80.25,
             "width": 4.687,
-            "pinball": 1330.0
+            "pinball": 2230.0
           }
         },
         "model-offset-v1": {
           "row": {
-            "coverage50": 43.18,
-            "coverage80": 80.68,
-            "coverage90": 87.5,
+            "coverage50": 42.0,
+            "coverage80": 78.0,
+            "coverage90": 84.0,
             "width": 4.583,
-            "pinball": 1337.0
+            "pinball": 1819.0
           },
           "session": {
-            "coverage50": 37.85,
-            "coverage80": 81.82,
-            "coverage90": 87.69,
+            "coverage50": 36.95,
+            "coverage80": 77.12,
+            "coverage90": 81.82,
             "width": 4.583,
-            "pinball": 1404.0
+            "pinball": 2195.0
           }
         }
       }
     },
     "intervals": {
       "claude_code": [
-        -7.743,
-        16.16
+        -19.28,
+        4.882
       ],
       "affected_sessions": [
-        -44.7,
-        292.0
+        -293.1,
+        224.3
       ]
     },
     "plans": {
       "label": "oracle-structure",
-      "sessions": 67,
+      "sessions": 89,
       "shrunk": {
         "row": {
-          "coverage50": 77.61,
-          "coverage80": 98.51,
-          "coverage90": 98.51,
-          "width": 3.279,
-          "pinball": 15250.0
+          "coverage50": 62.92,
+          "coverage80": 93.26,
+          "coverage90": 97.75,
+          "width": 3.235,
+          "pinball": 15580.0
         },
         "session": {
-          "coverage50": 77.61,
-          "coverage80": 98.51,
-          "coverage90": 98.51,
-          "width": 3.279,
-          "pinball": 15250.0
+          "coverage50": 62.92,
+          "coverage80": 93.26,
+          "coverage90": 97.75,
+          "width": 3.235,
+          "pinball": 15580.0
         }
       },
       "model-offset-v1": {
         "row": {
-          "coverage50": 79.1,
-          "coverage80": 98.51,
-          "coverage90": 98.51,
-          "width": 3.281,
-          "pinball": 15420.0
+          "coverage50": 64.04,
+          "coverage80": 93.26,
+          "coverage90": 97.75,
+          "width": 3.235,
+          "pinball": 15710.0
         },
         "session": {
-          "coverage50": 79.1,
-          "coverage80": 98.51,
-          "coverage90": 98.51,
-          "width": 3.281,
-          "pinball": 15420.0
+          "coverage50": 64.04,
+          "coverage80": 93.26,
+          "coverage90": 97.75,
+          "width": 3.235,
+          "pinball": 15710.0
         }
       }
     },
     "by_harness": {
       "claude-code": {
-        "sessions": 77,
-        "rows": 1555,
-        "affected_rows": 7,
-        "affected_sessions": 4,
+        "sessions": 113,
+        "rows": 1981,
+        "affected_rows": 8,
+        "affected_sessions": 5,
         "shrunk": {
-          "pinball_row": 964.2,
-          "pinball_session": 1091.0,
-          "coverage80_session": 82.43
+          "pinball_row": 1334.0,
+          "pinball_session": 1408.0,
+          "coverage80_session": 79.99
         },
         "model-offset-v1": {
-          "pinball_row": 963.8,
-          "pinball_session": 1093.0,
-          "coverage80_session": 82.89
+          "pinball_row": 1329.0,
+          "pinball_session": 1401.0,
+          "coverage80_session": 80.52
         }
       },
       "codex": {
-        "sessions": 51,
-        "rows": 51,
+        "sessions": 165,
+        "rows": 166,
         "affected_rows": 0,
         "affected_sessions": 0,
         "shrunk": {
-          "pinball_row": 1503.0,
-          "pinball_session": 1503.0,
-          "coverage80_session": 96.08
+          "pinball_row": 996.9,
+          "pinball_session": 1002.0,
+          "coverage80_session": 86.97
         },
         "model-offset-v1": {
-          "pinball_row": 1378.0,
-          "pinball_session": 1378.0,
-          "coverage80_session": 96.08
+          "pinball_row": 975.8,
+          "pinball_session": 981.0,
+          "coverage80_session": 86.97
         }
       }
     }
@@ -521,51 +680,61 @@
     "G0": {
       "result": "fail",
       "backtest_locked_status": "ok",
-      "affected_claude_code_sessions": 4,
-      "affected_claude_code_rows": 7
+      "affected_claude_code_sessions": 5,
+      "affected_claude_code_rows": 8
     },
     "G1": {
       "result": "fail",
       "intervals": [
         [
-          -7.743,
-          16.16
+          -19.28,
+          4.882
         ],
         [
-          -44.7,
-          292.0
+          -293.1,
+          224.3
         ]
       ]
     },
     "G2": {
       "result": "pass",
       "coverage80": [
-        82.89,
-        82.43
+        80.52,
+        79.99
       ],
       "coverage90": [
-        91.36,
-        90.0
+        89.11,
+        88.2
       ]
     },
     "G3": {
       "result": "pass",
       "pinball": [
-        15420.0,
-        15250.0
+        15710.0,
+        15580.0
       ]
     },
     "G4": {
       "result": "pass",
-      "codex_rows": 51,
+      "codex_rows": 166,
       "pinball": [
-        1378.0,
-        1503.0
+        975.8,
+        996.9
       ]
     }
   },
   "decision": {
-    "status": "open",
-    "line": "awaiting the first qualifying data change"
+    "status": "closed",
+    "outcome": "not testable",
+    "line": "not testable, closed",
+    "latest_week": "2026-W52",
+    "data_sha256": "eac6ead1277b26bd3069ab4e7598c1349179838dca0b09db7af4749bed9ca7f7",
+    "gates": {
+      "G0": "fail",
+      "G1": "fail",
+      "G2": "pass",
+      "G3": "pass",
+      "G4": "pass"
+    }
   }
 }
