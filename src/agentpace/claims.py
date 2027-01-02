@@ -184,6 +184,7 @@ def _filmed_job(path: Path | None) -> dict[str, str]:
     held = ", ".join(f"P{n} {'yes' if score[f'within_p{n}'] else 'no'}" for n in (50, 80, 90))
     over = [task["id"] for task in tasks if task["actual_s"] > task["p90_s"]]
     return {
+        "film_runs": f"{job['forecast']['rows_used']:,}",
         "film_quote": job["quote"],
         "film_actual": render.duration(score["actual_s"]),
         "film_within": held,

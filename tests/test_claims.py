@@ -679,7 +679,7 @@ class FilmedJob(unittest.TestCase):
         self.assertNotRegex(prose, r"(?i)faster|slower|ratio|\d\s*x\b|times (as|faster)")
         for phrase in ("AI", "first we tried", "the weeks that chose the method"):
             self.assertIn(phrase, prose)
-        for name in ("film_quote", "film_actual", "film_within", "film_over_p90"):
+        for name in ("film_runs", "film_quote", "film_actual", "film_within", "film_over_p90"):
             self.assertIn(f"<!-- claim:{name} -->", self.caption)
         alt = re.search(r'alt="([^"]*)"', self.caption).group(1)
         self.assertNotRegex(alt, r"\d")

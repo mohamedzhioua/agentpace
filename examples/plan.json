@@ -5,7 +5,7 @@
     { "id": "schema", "kind": "feature", "risk": "normal" },
     { "id": "api", "kind": "feature", "risk": "normal", "depends_on": ["schema"] },
     { "id": "ui", "kind": "feature", "risk": "normal", "depends_on": ["schema"] },
-    { "id": "docs", "kind": "docs", "risk": "normal", "model": "claude-sonnet-5-5", "depends_on": ["api"] },
+    { "id": "docs", "kind": "docs", "risk": "normal", "depends_on": ["api"] },
     { "id": "review", "kind": "review", "risk": "low", "depends_on": ["api", "ui"] }
   ]
 }

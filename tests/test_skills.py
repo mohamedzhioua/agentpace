@@ -366,7 +366,7 @@ class Skills(unittest.TestCase):
         self.assertIn("the `Model:` line as printed", items["10"])
         self.assertIn("or as a bound on it", items["10"])
         self.assertIn("comes from the portable prompt", items["10b"])
-        self.assertIn("not a forecast for Claude Opus 5.6", items["10b"])
+        self.assertIn("not a forecast for Claude Sonnet 5.6", items["10b"])
         self.assertIn("from no `all models` row", items["10b"])
         self.assertIn("not published rows", items["8"])
         self.assertIn("agentpace: runs.jsonl has no recorded idle cap", items["8"])

@@ -137,7 +137,11 @@ class TokensHaveTheirOwnStandIn(Temp):
         label = "Model: the tokens for feature are the range of claude-opus-5-5, not a forecast "
         label += "for claude-opus-5-6."
         base = ["estimate", "--tasks", "feature", "--model", "claude-opus-5-6", "--tokens"]
-        base += ["--draws", "200"]
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        data = Path(folder.name) / "rows.jsonl"
+        data.write_text("".join(json.dumps(r) + "\n" for r in rows()), encoding="utf-8")
+        base += ["--draws", "200", "--data", str(data)]
         for extra, told in (([], False), (["--method", "kind"], True), (["--use-size"], True)):
             with (
                 self.subTest(extra=extra),
