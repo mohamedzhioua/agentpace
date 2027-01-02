@@ -6,8 +6,9 @@
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-blue)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 [![Data: CC0-1.0](https://img.shields.io/badge/data-CC0--1.0-blue)](data/LICENSE)
+[![skills.sh](https://skills.sh/b/mohamedzhioua/agentpace)](https://www.skills.sh/mohamedzhioua)
 
-**Ask a coding agent how long a job will take, and it guesses. agentpace answers from <!-- claim:completed -->5,384<!-- /claim --> measured agent runs, and publishes how often it was wrong.**
+**Ask a coding agent how long a job will take, and it guesses. agentpace answers from <!-- claim:completed -->5,925<!-- /claim --> measured agent runs, and publishes how often it was wrong.**
 
 Give it a plan of agent tasks. It prints how long agents needed for such work before, as a range: P50, P80 and P90. Your own part (review, testing, decisions) is not measured. It stays on its own line and is never derived from agent time.
 
@@ -19,15 +20,15 @@ uvx agentpace estimate --example --short
 
 <!-- claim:example_output_short -->
 ```text
-Plan total on the session clock: P50 1.8 h, P80 3.8 h, P90 5.7 h
+Plan total on the session clock: P50 2.6 h, P80 5.6 h, P90 8.3 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
-Critical path: schema -> ui -> review (longest in 49% of simulations)
-Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50, claude-sonnet-5-5 2026-W50.
+Critical path: schema -> api -> docs (longest in 66% of simulations)
+Rows: completed runs from 2026-W40 to 2026-W52. Latest week by model in this plan: claude-opus-5-5 2026-W52.
 
 Warnings:
-  - cell docs x normal x claude-sonnet-5-5: n=22, effective n=22.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
+  - cell docs x normal x claude-opus-5-5: n=1, effective n=1.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
 Short form. Left out: the task table, effective parallelism, the method and the runs that did not complete. Run it without --short to see them.
 ```
 <!-- /claim -->
@@ -37,7 +38,7 @@ Short form. Left out: the task table, effective parallelism, the method and the 
   <img alt="A short film in the loft of a clock tower above a harbour. A tall cream robot studies a wall of blank leaves, turns and gives a time. A small teal robot, the timekeeper, sets three brass rings on a tall sand-glass: the measured range. The agents do the work, the sand falls, and it stops. At sunrise many lights come into the harbour. Most stop inside the breakwater, some stop outside." src="https://raw.githubusercontent.com/mohamedzhioua/agentpace/media/scene.webp" width="100%">
 </picture>
 
-<sub>**The film is one real job,** the first we tried: building this release of agentpace itself. Claude Opus 5.6 was asked once, with no tools and no sight of the code: “<!-- claim:film_quote -->About 40 minutes of my working time, with a likely range of 25 to 75 minutes.<!-- /claim -->” agentpace recorded its range before the work. Claude Opus 5.5 agents then did the work in one session, <!-- claim:film_actual -->2.2 h<!-- /claim --> on its own clock. Within: <!-- claim:film_within -->P50 yes, P80 yes, P90 yes<!-- /claim -->, but <!-- claim:film_over_p90 -->2 of its 6 tasks (review, docs)<!-- /claim --> ran past their own P90. The quote is shown, not scored. [The whole answer and the score](docs/example-forecast.json).<br>**The last scene:** <!-- claim:plan_sessions -->64<!-- /claim --> other sessions, held out, from the weeks that chose the method. <!-- claim:plan_p80_inside -->52<!-- /claim --> ended inside their P80, <!-- claim:plan_p80_outside -->12<!-- /claim --> outside. The [newer test](#how-often-it-is-wrong) is below. AI painted the pictures.</sub>
+<sub>**The film is one real job,** the first we tried: building this release of agentpace itself. Claude Opus 5.6 was asked once, with no tools and no sight of the code: “<!-- claim:film_quote -->About 40 minutes of my working time, with a likely range of 25 to 75 minutes.<!-- /claim -->” agentpace recorded its range before the work, from the <!-- claim:film_runs -->5,384<!-- /claim --> runs published that day. Claude Opus 5.5 agents then did the work in one session, <!-- claim:film_actual -->2.2 h<!-- /claim --> on its own clock. Within: <!-- claim:film_within -->P50 yes, P80 yes, P90 yes<!-- /claim -->, but <!-- claim:film_over_p90 -->2 of its 6 tasks (review, docs)<!-- /claim --> ran past their own P90. The quote is shown, not scored. [The whole answer and the score](docs/example-forecast.json).<br>**The last scene:** <!-- claim:plan_sessions -->64<!-- /claim --> other sessions, held out, from the weeks that chose the method. <!-- claim:plan_p80_inside -->52<!-- /claim --> ended inside their P80, <!-- claim:plan_p80_outside -->12<!-- /claim --> outside. The [newer test](#how-often-it-is-wrong) is below. AI painted the pictures.</sub>
 
 [Web page](https://mohamedzhioua.github.io/agentpace/) · [Your own work](#your-own-work) · [In your agent](#in-your-agent) · [How often it is wrong](#how-often-it-is-wrong) · [Limits](#limits) · [How it compares](docs/compare.md)
 
@@ -61,13 +62,13 @@ For tasks side by side, write a plan. This is [examples/plan.json](examples/plan
     { "id": "schema", "kind": "feature", "risk": "normal" },
     { "id": "api", "kind": "feature", "risk": "normal", "depends_on": ["schema"] },
     { "id": "ui", "kind": "feature", "risk": "normal", "depends_on": ["schema"] },
-    { "id": "docs", "kind": "docs", "risk": "normal", "model": "claude-sonnet-5-5", "depends_on": ["api"] },
+    { "id": "docs", "kind": "docs", "risk": "normal", "depends_on": ["api"] },
     { "id": "review", "kind": "review", "risk": "low", "depends_on": ["api", "ui"] }
   ]
 }
 ```
 
-Run `agentpace estimate plan.json`, or pass `-` to read the plan from stdin. `depends_on` and `risk` can be left out. Name the `model`: without it the range mixes fast and slow models, and the output says so. A task can name its own model, as `docs` does here, because no recorded `docs` run is by `claude-opus-5-5`. A model with no recorded runs gets the range of the nearest version of its line, and the output names that version.
+Run `agentpace estimate plan.json`, or pass `-` to read the plan from stdin. `depends_on` and `risk` can be left out. Name the `model`: without it the range mixes fast and slow models, and the output says so. A task can also name its own. A model with no recorded runs gets the range of the nearest version of its line, and the output names that version.
 
 - **Plan on the P80, not the middle.** Eight of ten such plans should finish within it. Run times have a long tail, so any single number would mostly be wrong.
 - **The clock counts the agents' session:** their runs, and the gaps between them up to 15 minutes each.
@@ -102,15 +103,15 @@ Install the CLI first ([Install](#install)). Install one route, not both, or eac
 
 **Bottom line.** On <!-- claim:plan_sessions -->64<!-- /claim --> held-out sessions, the whole-session P80 covered <!-- claim:plan_p80 -->81% (CI 70% to 91%)<!-- /claim --> and the P90 covered <!-- claim:plan_p90 -->91% (CI 83% to 97%)<!-- /claim -->. For a single task, the P80 covered <!-- claim:task_p80 -->80.7% (CI 75.0% to 86.2%)<!-- /claim -->, but the median miss of its P50 is <!-- claim:task_mdape -->76%<!-- /claim -->, so plan on the range, never the middle. Calibration drifts from week to week: per-session P80 coverage ran from <!-- claim:weekly_p80 -->66% to 86%<!-- /claim -->.
 
-Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. A session counts in the week it began, with every run it made later. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->ok<!-- /claim -->. On <!-- claim:locked_sessions -->67<!-- /claim --> whole sessions from those weeks the P80 covered <!-- claim:locked_plan_p80 -->99%<!-- /claim --> and the P90 <!-- claim:locked_plan_p90 -->99%<!-- /claim -->; a single task's P80 covered <!-- claim:locked_task_p80 -->82.4% (CI 77.1% to 87.4%)<!-- /claim -->, and week by week it ran from <!-- claim:locked_weekly_p80 -->71% to 88%<!-- /claim -->. This is the forward test. Coverage above target is also a miss, on the cautious side: on those sessions the P50 covered <!-- claim:locked_plan_p50 -->78%<!-- /claim -->, and the P90 was typically <!-- claim:locked_plan_width -->3.3x<!-- /claim --> the P50. Every interval in this section is a 95% bootstrap interval that resamples whole sessions.
+Forecasts use only what is known before a run: model, kind and risk. Whole sessions are held out, so no run can leak into its own forecast. A session counts in the week it began, with every run it made later. These headline numbers come from the same time folds that chose the method, so treat them as slightly optimistic. Weeks after <!-- claim:selection_last_week -->2026-W45<!-- /claim --> form a locked holdout that never takes part in selection. Its status: <!-- claim:locked_status -->ok<!-- /claim -->. On <!-- claim:locked_sessions -->89<!-- /claim --> whole sessions from those weeks the P80 covered <!-- claim:locked_plan_p80 -->93%<!-- /claim --> and the P90 <!-- claim:locked_plan_p90 -->98%<!-- /claim -->; a single task's P80 covered <!-- claim:locked_task_p80 -->80.0% (CI 75.0% to 84.3%)<!-- /claim -->, and week by week it ran from <!-- claim:locked_weekly_p80 -->71% to 88%<!-- /claim -->. This is the forward test. Coverage above target is also a miss, on the cautious side: on those sessions the P50 covered <!-- claim:locked_plan_p50 -->63%<!-- /claim -->, and the P90 was typically <!-- claim:locked_plan_width -->3.2x<!-- /claim --> the P50. Every interval in this section is a 95% bootstrap interval that resamples whole sessions.
 
 **Where it falls short.**
 
 - The median error on a single task is <!-- claim:task_mdape -->76%<!-- /claim -->. Use the range, not the middle.
 - The whole-session test knows two things that a real forecast does not: the tasks each session really ran, and how many ran at once. So it tests the range for a plan that is already right, not how well a plan can be written before the work.
 - Pooled, P80 coverage is <!-- claim:task_p80_row -->89.8%<!-- /claim --> when each run counts equally rather than each session, so the ranges are too wide for the small, fast runs that dominate the row count.
-- The report lists <!-- claim:loss_count -->17<!-- /claim --> places where a baseline won. That list is generated, so it cannot be edited out.
-- On the project split, which runs over both harnesses and where the largest project, a <!-- claim:project_top_harness -->codex<!-- /claim --> one, holds <!-- claim:project_top_sessions -->137 of 298<!-- /claim --> held-out sessions, P80 coverage is <!-- claim:project_p80 -->83.4%<!-- /claim -->. The contributor split <!-- claim:contributor_split -->could not run (1 contributor)<!-- /claim -->.
+- The report lists <!-- claim:loss_count -->16<!-- /claim --> places where a baseline won. That list is generated, so it cannot be edited out.
+- On the project split, which runs over both harnesses and where the largest project, a <!-- claim:project_top_harness -->codex<!-- /claim --> one, holds <!-- claim:project_top_sessions -->137 of 329<!-- /claim --> held-out sessions, P80 coverage is <!-- claim:project_p80 -->81.6%<!-- /claim -->. The contributor split <!-- claim:contributor_split -->could not run (1 contributor)<!-- /claim -->.
 
 Every number here comes from the published rows. `agentpace backtest` regenerates them, and CI fails if they drift. The [full report](docs/backtest.md) has every split, every baseline and every loss.
 
@@ -154,7 +155,7 @@ Rows are not anonymous in every sense. They link to each other, they show roughl
 
 ## Limits
 
-- **One person's runs.** All of them come from <!-- claim:contributors -->1<!-- /claim --> contributor, across <!-- claim:projects -->35<!-- /claim --> projects and <!-- claim:sessions -->436<!-- /claim --> sessions. Your setup may be faster or slower.
+- **One person's runs.** All of them come from <!-- claim:contributors -->1<!-- /claim --> contributor, across <!-- claim:projects -->92<!-- /claim --> projects and <!-- claim:sessions -->593<!-- /claim --> sessions. Your setup may be faster or slower.
 - **Not a ranking of models.** People give harder work to stronger models.
 - **Kinds are coarse.** The rows record implementation work of any kind as `feature`, and the size of your repository is not known.
 - **Failed runs are under-counted,** so the P90 may run low.

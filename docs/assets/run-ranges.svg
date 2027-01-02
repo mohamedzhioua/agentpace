@@ -34,28 +34,28 @@
 <rect class="panel" x="-16" y="-16" width="892" height="272" rx="8"/>
 <text class="title" x="0" y="20">How long agent runs took, by task kind</text>
 <text x="0" y="42">Bar runs from P50 to P90. The gap marks P80. Log scale, seconds to hours.</text>
-<line class="grid" x1="191.2" y1="56" x2="191.2" y2="214"/>
-<text x="191.2" y="232" text-anchor="middle">30 s</text>
-<line class="grid" x1="265.9" y1="56" x2="265.9" y2="214"/>
-<text x="265.9" y="232" text-anchor="middle">1 min</text>
-<line class="grid" x1="439.3" y1="56" x2="439.3" y2="214"/>
-<text x="439.3" y="232" text-anchor="middle">5 min</text>
-<line class="grid" x1="514.0" y1="56" x2="514.0" y2="214"/>
-<text x="514.0" y="232" text-anchor="middle">10 min</text>
-<line class="grid" x1="632.4" y1="56" x2="632.4" y2="214"/>
-<text x="632.4" y="232" text-anchor="middle">30 min</text>
+<line class="grid" x1="190.0" y1="56" x2="190.0" y2="214"/>
+<text x="190.0" y="232" text-anchor="middle">30 s</text>
+<line class="grid" x1="264.9" y1="56" x2="264.9" y2="214"/>
+<text x="264.9" y="232" text-anchor="middle">1 min</text>
+<line class="grid" x1="438.7" y1="56" x2="438.7" y2="214"/>
+<text x="438.7" y="232" text-anchor="middle">5 min</text>
+<line class="grid" x1="513.5" y1="56" x2="513.5" y2="214"/>
+<text x="513.5" y="232" text-anchor="middle">10 min</text>
+<line class="grid" x1="632.2" y1="56" x2="632.2" y2="214"/>
+<text x="632.2" y="232" text-anchor="middle">30 min</text>
 <line class="grid" x1="707.0" y1="56" x2="707.0" y2="214"/>
 <text x="707.0" y="232" text-anchor="middle">1 h</text>
-<text class="label" x="0" y="84.0">docs <tspan>n=22</tspan></text>
-<g><title>docs: P50 44 s, P80 3 min, P90 6 min (n=22)</title><line class="range" x1="233.7" y1="80.0" x2="452.8" y2="80.0"/><line class="tick" x1="383.8" y1="76.0" x2="383.8" y2="84.0"/></g>
-<text x="464.8" y="84.0">44 s to 6 min</text>
-<text class="label" x="0" y="120.0">feature <tspan>n=1,968</tspan></text>
-<g><title>feature: P50 64 s, P80 11 min, P90 34 min (n=1,968)</title><line class="range" x1="272.8" y1="116.0" x2="645.2" y2="116.0"/><line class="tick" x1="525.1" y1="112.0" x2="525.1" y2="120.0"/></g>
-<text x="657.2" y="120.0">64 s to 34 min</text>
-<text class="label" x="0" y="156.0">review <tspan>n=2,513</tspan></text>
-<g><title>review: P50 3 min, P80 8 min, P90 15 min (n=2,513)</title><line class="range" x1="378.7" y1="152.0" x2="555.0" y2="152.0"/><line class="tick" x1="487.5" y1="148.0" x2="487.5" y2="156.0"/></g>
-<text x="567.0" y="156.0">3 min to 15 min</text>
-<text class="label" x="0" y="192.0">other <tspan>n=875</tspan></text>
-<g><title>other: P50 9 min, P80 28 min, P90 47 min (n=875)</title><line class="range" x1="500.0" y1="188.0" x2="681.5" y2="188.0"/><line class="tick" x1="624.6" y1="184.0" x2="624.6" y2="192.0"/></g>
-<text x="693.5" y="192.0">9 min to 47 min</text>
+<text class="label" x="0" y="84.0">docs <tspan>n=23</tspan></text>
+<g><title>docs: P50 45 s, P80 4 min, P90 6 min (n=23)</title><line class="range" x1="233.8" y1="80.0" x2="461.6" y2="80.0"/><line class="tick" x1="415.7" y1="76.0" x2="415.7" y2="84.0"/></g>
+<text x="473.6" y="84.0">45 s to 6 min</text>
+<text class="label" x="0" y="120.0">feature <tspan>n=2,074</tspan></text>
+<g><title>feature: P50 69 s, P80 15 min, P90 43 min (n=2,074)</title><line class="range" x1="280.0" y1="116.0" x2="670.9" y2="116.0"/><line class="tick" x1="560.7" y1="112.0" x2="560.7" y2="120.0"/></g>
+<text x="682.9" y="120.0">69 s to 43 min</text>
+<text class="label" x="0" y="156.0">review <tspan>n=2,674</tspan></text>
+<g><title>review: P50 3 min, P80 9 min, P90 19 min (n=2,674)</title><line class="range" x1="386.8" y1="152.0" x2="580.0" y2="152.0"/><line class="tick" x1="506.0" y1="148.0" x2="506.0" y2="156.0"/></g>
+<text x="592.0" y="156.0">3 min to 19 min</text>
+<text class="label" x="0" y="192.0">other <tspan>n=1,148</tspan></text>
+<g><title>other: P50 9 min, P80 29 min, P90 48 min (n=1,148)</title><line class="range" x1="503.1" y1="188.0" x2="681.9" y2="188.0"/><line class="tick" x1="627.0" y1="184.0" x2="627.0" y2="192.0"/></g>
+<text x="693.9" y="192.0">9 min to 48 min</text>
 </svg>

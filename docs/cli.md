@@ -272,13 +272,13 @@ A task is looked up in the cell of its kind, risk and model. Since 0.20, a `Mode
 
 **The nearest version.** When a task's kind x risk x model cell has no completed run, the task is looked up under the nearest earlier recorded version of the same line that has a completed run in that kind x risk. With no earlier one, it takes the nearest later one. With one completed run of the asked model in the cell, nothing changes. The table's `cell (n)` shows the cell that was used, and the warnings on thin cells are about that cell. The token range and the block of your own runs use the same cells. The `Rows:` line and `model_last_week` name the model as read, not the stand-in. When the lookup stops before the model, no version is looked up and no line about one prints: with `--method global` or `kind`, and with `--use-size` for a task with no `size`, or with a `size` the nearest version has no run at.
 
-On the seed data up to 2026-W50, the four sentences read:
+On the seed data up to 2026-W52, the four sentences read:
 
 ```text
-Model: none named, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 25 min with claude-opus-5-5 (n=502). Add "model" to the plan.
-Model: claude-opus-5-6 has no recorded run for feature, bugfix, review. For these, this is the range of claude-opus-5-5, the version before it, not a forecast for claude-opus-5-6.
-Model: gpt-6.1-sol has no recorded run for feature, and no other version of its line has one, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 25 min with claude-opus-5-5 (n=502). Its recorded runs are under: other x normal (160).
-Model: "opus" names no version, so it is read as claude-opus-5-5, the newest recorded version of that line.
+Model: none named, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 26 min with claude-opus-5-5 (n=543). Add "model" to the plan.
+Model: claude-sonnet-5-6 has no recorded run for feature, docs. For these, this is the range of claude-sonnet-5-5, the version before it, not a forecast for claude-sonnet-5-6.
+Model: gpt-6.1-sol has no recorded run for feature, and no other version of its line has one, so this mixes models. The median feature run took 49 s with claude-sonnet-5-5 (n=1464) and 26 min with claude-opus-5-5 (n=543). Its recorded runs are under: other x normal (160).
+Model: "opus" names no version, so it is read as claude-opus-5-6, the newest recorded version of that line.
 ```
 
 - **No model.** One line for the plan when any task has no model. Such a task is looked up across the runs of every model, so its range mixes models; the range itself is not changed. The second sentence comes from the first such task whose kind x risk cell holds two models with 30 or more completed runs each: the two models with the most runs there, the shorter median first. When no task has such a cell, it is left out. With `--tasks`, the line ends `Add --model.`
@@ -356,25 +356,25 @@ The first argument is always a plan file, so a file called `review` is still rea
 
 <!-- claim:example_output -->
 ```text
-Plan total on the session clock: P50 1.8 h, P80 3.8 h, P90 5.7 h
+Plan total on the session clock: P50 2.6 h, P80 5.6 h, P90 8.3 h
 The session clock counts agent runs and the gaps between them, each gap up to the idle cap (900 s by default), so waiting on you between runs sits inside the total up to that cap.
 Human part (review, testing, decisions, waiting between agent turns): not measured. No allowance for it is added to the total above. State the human part separately; do not derive it from the plan total.
 
 task          P50        P80        P90  critical  cell (n)
-schema     24 min     61 min      1.7 h     100%  feature x normal x claude-opus-5-5 (n=502)
-api        24 min     61 min      1.7 h      51%  feature x normal x claude-opus-5-5 (n=502)
-ui         24 min     61 min      1.7 h      49%  feature x normal x claude-opus-5-5 (n=502)
-docs         66 s      3 min      5 min      10%  docs x normal x claude-sonnet-5-5 (n=22)
-review      3 min      8 min     13 min      90%  review x low x claude-opus-5-5 (n=1943)
+schema     25 min     67 min      1.9 h     100%  feature x normal x claude-opus-5-5 (n=543)
+api        26 min     67 min      1.9 h      71%  feature x normal x claude-opus-5-5 (n=543)
+ui         25 min     69 min      1.9 h      29%  feature x normal x claude-opus-5-5 (n=543)
+docs       20 min     66 min      2.1 h      66%  docs x normal x claude-opus-5-5 (n=1)
+review      3 min      8 min     13 min      34%  review x low x claude-opus-5-5 (n=1953)
 
-Critical path: schema -> ui -> review (longest in 49% of simulations)
-Effective parallelism at cap 2: 0.91 (from 39 sessions). Throughput set the total in 91% of simulations.
-Method: shrunk. 5384 runs, 67 not completed so excluded. 20000 simulations, seed 20261107.
-Not completed, by harness: claude-code 28 of 5184 (0.5%; 6 failed, 22 unknown), codex 39 of 267 (14.6%; 37 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
-Rows: completed runs from 2026-W40 to 2026-W50. Latest week by model in this plan: claude-opus-5-5 2026-W50, claude-sonnet-5-5 2026-W50.
+Critical path: schema -> api -> docs (longest in 66% of simulations)
+Effective parallelism at cap 2: 0.91 (from 43 sessions). Throughput set the total in 91% of simulations.
+Method: shrunk. 5925 runs, 89 not completed so excluded. 20000 simulations, seed 20261107.
+Not completed, by harness: claude-code 40 of 5622 (0.7%; 12 failed, 28 unknown), codex 49 of 392 (12.5%; 47 failed, 2 unknown). These are recorded harness outcomes, not task acceptance, and they are left out of the fit.
+Rows: completed runs from 2026-W40 to 2026-W52. Latest week by model in this plan: claude-opus-5-5 2026-W52.
 
 Warnings:
-  - cell docs x normal x claude-sonnet-5-5: n=22, effective n=22.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
+  - cell docs x normal x claude-opus-5-5: n=1, effective n=1.0, below 30. Mean shrunk toward broader cells; residuals pooled from all; interval widened.
 ```
 <!-- /claim -->
 
@@ -392,7 +392,7 @@ The range is the definition fixed before any token forecast was scored: the `shr
 The token range always uses the `shrunk` method on kind × risk × model cells, without size. With `--method` other than `shrunk`, or with `--use-size`, the durations come from other cells, so the second line starts `From kind x risk x model cells by the shrunk method, as every token range is, on <N> completed runs` and goes on as above. Its stand-ins come from its own fit, so the token range is the same with every `--method`. Where the durations print no `Model:` line about such a stand-in, one prints under the token lines:
 
 ```text
-Model: the tokens for feature, review are the range of claude-opus-5-5, not a forecast for claude-opus-5-6.
+Model: the tokens for feature, docs are the range of claude-sonnet-5-5, not a forecast for claude-sonnet-5-6.
 ```
 
 In `--json`, `tokens` then also holds `stand_ins`, a list of `cells`, `model_asked` and `model_used`.
